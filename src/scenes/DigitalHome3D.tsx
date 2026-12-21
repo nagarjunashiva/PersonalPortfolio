@@ -1,0 +1,1331 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+import gsap from 'gsap';
+import {
+  AVATAR_POKE_LINES,
+  COFFEE_MUG_CAPTIONS,
+  PORTFOLIO_PROFILE,
+} from '../data/portfolio';
+import type {
+  DebugTelemetry,
+  HubId,
+  RoomHoverInfo,
+  ThemeMode,
+} from '../types/portfolio';
+import {
+  createCreaseGeometry,
+  createThreeBandGradientMap,
+} from '../three/toonMaterials';
+import {
+  createCodeScreenTexture,
+  createStudioEnvironmentTexture,
+  createTimelineScreenTexture,
+} from '../three/screenTextures';
+import { AvatarRig } from './AvatarRig';
+import { foley } from '../audio/foley';
+
+export interface DigitalHome3DProps {
+  theme: ThemeMode;
+  debugMode: boolean;
+  diving: boolean;
+  paused: boolean;
+  reducedMotion: boolean;
+  coffeeCount: number;
+  onIncrementCoffee: () => number;
+  onToggleTheme: () => void;
+  onToggleDebug: () => void;
+  onOpenBookshelf: () => void;
+  onOpenMonitorShowcase: (hub: HubId) => void;
+  onOpenSkills: () => void;
+  onStartHeadDive: () => void;
+  onDiveComplete: () => void;
+  onHoverTarget: (info: RoomHoverInfo | null) => void;
+  onUpdateTelemetry: (telemetry: DebugTelemetry) => void;
+}
+
+interface CameraProxy {
+  px: number;
+  py: number;
+  pz: number;
+  tx: number;
+  ty: number;
+  tz: number;
+  fov: number;
+}
+
+// Editorial wide framing pushing workstation subtly right so left column breathes cleanly
+const REST_CAMERA: CameraProxy = {
+  px: -1.16,
+  py: 1.44,
+  pz: 2.76,
+  tx: -0.06,
+  ty: 1.0,
+  tz: -0.14,
+  fov: 37,
+};
+
+// Dive straight through the Kinetic Optical Core into BrainCanvas
+const SKULL_CAMERA: CameraProxy = {
+  px: -0.52,
+  py: 1.15,
+  pz: 0.68,
+  tx: -0.56,
+  ty: 1.115,
+  tz: 0.06,
+  fov: 26,
+};
+
+function mergeStaticBoxes(
+  specs: Array<{
+    size: [number, number, number];
+    pos: [number, number, number];
+    rot?: [number, number, number];
+  }>
+): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const mat = new THREE.Matrix4();
+  const quat = new THREE.Quaternion();
+  const euler = new THREE.Euler();
+  const scale = new THREE.Vector3(1, 1, 1);
+  const translation = new THREE.Vector3();
+
+  for (const spec of specs) {
+    const geom = new THREE.BoxGeometry(spec.size[0], spec.size[1], spec.size[2]);
+    const r = spec.rot ?? [0, 0, 0];
+    euler.set(r[0], r[1], r[2]);
+    quat.setFromEuler(euler);
+    translation.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+    mat.compose(translation, quat, scale);
+    geom.applyMatrix4(mat);
+    parts.push(geom);
+  }
+  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  return merged;
+}
+
+/**
+ * Refined frosted architectural clerestory window light gradient with slim horizon diffusion.
+ */
+function createArchitecturalSkyTexture(isDaylight: boolean): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    if (isDaylight) {
+      grad.addColorStop(0, '#D7E2EE');
+      grad.addColorStop(0.55, '#EBE7DC');
+      grad.addColorStop(1, '#D2CBC0');
+    } else {
+      grad.addColorStop(0, '#090D18');
+      grad.addColorStop(0.55, '#131B2E');
+      grad.addColorStop(1, '#1E2538');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Subtle soft atmospheric light orb
+    const orb = ctx.createRadialGradient(360, 128, 8, 360, 128, 120);
+    if (isDaylight) {
+      orb.addColorStop(0, 'rgba(255, 246, 224, 0.95)');
+      orb.addColorStop(1, 'rgba(255, 246, 224, 0)');
+    } else {
+      orb.addColorStop(0, 'rgba(130, 195, 255, 0.28)');
+      orb.addColorStop(1, 'rgba(90, 200, 250, 0)');
+    }
+    ctx.fillStyle = orb;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Horizontal architectural louver diffusing lines
+    ctx.strokeStyle = isDaylight ? 'rgba(17,19,24,0.06)' : 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 2;
+    for (let y = 32; y < 512; y += 36) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(512, y);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+interface StudioWorldProps extends Omit<DigitalHome3DProps, 'coffeeCount'> {
+  onSipBubble: (caption: string) => void;
+  onAvatarBubble: (caption: string) => void;
+}
+
+function StudioWorld({
+  paused,
+  theme,
+  debugMode,
+  diving,
+  reducedMotion,
+  onIncrementCoffee,
+  onToggleTheme,
+  onToggleDebug,
+  onOpenBookshelf,
+  onOpenMonitorShowcase,
+  onStartHeadDive,
+  onDiveComplete,
+  onHoverTarget,
+  onUpdateTelemetry,
+  onSipBubble,
+  onAvatarBubble,
+}: StudioWorldProps) {
+  const isDaylight = theme === 'daylight';
+  const { camera, gl, scene, invalidate } = useThree();
+
+  const pointerNdcRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const cameraProxyRef = useRef<CameraProxy>({ ...REST_CAMERA });
+  const diveTweenRef = useRef<gsap.core.Timeline | null>(null);
+  const lookTargetVec = useMemo(() => new THREE.Vector3(), []);
+
+  const [headHovered, setHeadHovered] = useState(false);
+  const [pokeStage, setPokeStage] = useState(0);
+  const [bodyIgnoring, setBodyIgnoring] = useState(false);
+  const ignoreTimeoutRef = useRef<number | null>(null);
+
+  const slatsInstancedRef = useRef<THREE.InstancedMesh | null>(null);
+  const keycapsInstancedRef = useRef<THREE.InstancedMesh | null>(null);
+  const booksInstancedRef = useRef<THREE.InstancedMesh | null>(null);
+  const steamGroupRef = useRef<THREE.Group | null>(null);
+
+  const timer = useMemo(() => {
+    const t = new THREE.Timer();
+    t.connect(document);
+    return t;
+  }, []);
+
+  const gradientMap = useMemo(() => createThreeBandGradientMap(), []);
+  const codeScreen = useMemo(() => createCodeScreenTexture(), []);
+  const timelineScreen = useMemo(() => createTimelineScreenTexture(), []);
+  const skyTextures = useMemo(
+    () => ({
+      night: createArchitecturalSkyTexture(false),
+      day: createArchitecturalSkyTexture(true),
+    }),
+    []
+  );
+  const envTexture = useMemo(() => createStudioEnvironmentTexture(false), []);
+
+  useEffect(() => {
+    scene.environment = envTexture;
+    return () => {
+      if (scene.environment === envTexture) {
+        scene.environment = null;
+      }
+      envTexture.dispose();
+      skyTextures.night.dispose();
+      skyTextures.day.dispose();
+    };
+  }, [scene, envTexture, skyTextures]);
+
+  useEffect(() => {
+    scene.environmentIntensity = isDaylight ? 0.85 : 0.92;
+  }, [scene, isDaylight]);
+
+  useEffect(() => {
+    return () => {
+      timer.dispose();
+      gradientMap.dispose();
+      codeScreen.dispose();
+      timelineScreen.dispose();
+      if (ignoreTimeoutRef.current !== null) {
+        window.clearTimeout(ignoreTimeoutRef.current);
+      }
+    };
+  }, [timer, gradientMap, codeScreen, timelineScreen]);
+
+  const mergedGeoms = useMemo(() => {
+    const deskArchitecture = mergeStaticBoxes([
+      // Sleek beveled matte slate workstation L-top (y top = 0.765)
+      { size: [2.46, 0.046, 0.96], pos: [0.14, 0.742, -0.34] },
+      { size: [0.88, 0.046, 1.54], pos: [0.98, 0.742, 0.43] },
+      // Mitered structural metal legs
+      { size: [0.05, 0.72, 0.84], pos: [-0.96, 0.36, -0.34] },
+      { size: [0.05, 0.72, 1.38], pos: [1.38, 0.36, 0.42] },
+      // Rear cable management modesty tray
+      { size: [2.20, 0.09, 0.05], pos: [0.16, 0.64, -0.74] },
+    ]);
+
+    const peripheralHardware = mergeStaticBoxes([
+      // Wide charcoal wool desk pad
+      { size: [0.92, 0.008, 0.40], pos: [0.30, 0.769, -0.02], rot: [0, -0.10, 0] },
+      // Machined aluminum keyboard tray chassis
+      { size: [0.44, 0.02, 0.16], pos: [0.24, 0.783, -0.02], rot: [0, -0.10, 0] },
+      // Sculptural ergonomic mouse
+      { size: [0.068, 0.028, 0.115], pos: [0.58, 0.787, 0.01], rot: [0, -0.16, 0] },
+      // Machined rotary studio encoder dial
+      { size: [0.064, 0.022, 0.064], pos: [-0.04, 0.784, 0.03] },
+      // Left & right studio speaker cabinets (cleared behind Core & Display)
+      { size: [0.16, 0.26, 0.19], pos: [-0.22, 0.895, -0.60], rot: [0, 0.26, 0] },
+      { size: [0.16, 0.26, 0.19], pos: [1.06, 0.895, -0.52], rot: [0, -0.44, 0] },
+    ]);
+
+    const roomArchitecture = mergeStaticBoxes([
+      { size: [10.0, 5.2, 0.16], pos: [0.2, 2.4, -1.48] }, // back wall
+      { size: [0.16, 5.2, 7.6], pos: [3.2, 2.4, 0.4] }, // right wall
+      // Flush clerestory architectural window mullion trim
+      { size: [1.88, 0.055, 0.08], pos: [-1.18, 2.52, -1.38] },
+      { size: [1.88, 0.065, 0.12], pos: [-1.18, 1.02, -1.36] },
+      { size: [0.055, 1.54, 0.08], pos: [-2.09, 1.77, -1.38] },
+      { size: [0.055, 1.54, 0.08], pos: [-0.27, 1.77, -1.38] },
+      { size: [0.035, 1.48, 0.06], pos: [-1.18, 1.77, -1.37] },
+      // Shadow-line recessed baseboard
+      { size: [10.0, 0.10, 0.04], pos: [0.2, 0.05, -1.39] },
+    ]);
+
+    const roomFloor = new THREE.BoxGeometry(10.0, 0.12, 7.6);
+    roomFloor.translate(0.2, -0.06, 0.4);
+
+    // Floating minimalist monograph shelf unit
+    const bookshelfFrame = mergeStaticBoxes([
+      { size: [0.96, 0.035, 0.34], pos: [1.84, 1.58, -1.24] },
+      { size: [0.96, 0.035, 0.34], pos: [1.84, 1.02, -1.24] },
+      { size: [0.04, 1.32, 0.34], pos: [1.38, 1.30, -1.24] },
+      { size: [0.04, 1.32, 0.34], pos: [2.30, 1.30, -1.24] },
+    ]);
+
+    const deskEdges = createCreaseGeometry(deskArchitecture, 26);
+
+    return {
+      deskArchitecture,
+      peripheralHardware,
+      roomArchitecture,
+      roomFloor,
+      bookshelfFrame,
+      deskEdges,
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      Object.values(mergedGeoms).forEach((g) => g.dispose());
+    };
+  }, [mergedGeoms]);
+
+  // Populate 34 vertical walnut acoustic timber slats (1 InstancedMesh draw call)
+  useEffect(() => {
+    const slats = slatsInstancedRef.current;
+    if (!slats) return;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 34; i++) {
+      const x = -0.18 + i * 0.095;
+      dummy.position.set(x, 1.9, -1.38);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(0.042, 3.6, 0.045);
+      dummy.updateMatrix();
+      slats.setMatrixAt(i, dummy.matrix);
+    }
+    slats.instanceMatrix.needsUpdate = true;
+  }, []);
+
+  // Populate 60 tactile machined mechanical keycaps (1 InstancedMesh draw call)
+  useEffect(() => {
+    const keys = keycapsInstancedRef.current;
+    if (!keys) return;
+    const dummy = new THREE.Object3D();
+    const rotY = -0.10;
+    const cosY = Math.cos(rotY);
+    const sinY = Math.sin(rotY);
+    const originX = 0.24;
+    const originY = 0.799;
+    const originZ = -0.02;
+
+    const accent = new THREE.Color(isDaylight ? '#D93616' : '#FF4B2B');
+    const darkKey = new THREE.Color(isDaylight ? '#323642' : '#1E212B');
+    const lightKey = new THREE.Color(isDaylight ? '#F3F0E8' : '#D9D6CE');
+
+    let idx = 0;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 15; col++) {
+        const lx = -0.182 + col * 0.026;
+        const lz = -0.046 + row * 0.029;
+        const wx = originX + lx * cosY + lz * sinY;
+        const wz = originZ - lx * sinY + lz * cosY;
+
+        dummy.position.set(wx, originY, wz);
+        dummy.rotation.set(0, rotY, 0);
+        dummy.scale.set(0.021, 0.011, 0.021);
+        dummy.updateMatrix();
+        keys.setMatrixAt(idx, dummy.matrix);
+
+        if (row === 0 && col === 0) {
+          keys.setColorAt(idx, accent); // anodized ESC cap
+        } else if (row === 3 && col >= 4 && col <= 9) {
+          keys.setColorAt(idx, lightKey); // clean spacebar row
+        } else {
+          keys.setColorAt(idx, darkKey);
+        }
+        idx++;
+      }
+    }
+    keys.instanceMatrix.needsUpdate = true;
+    if (keys.instanceColor) keys.instanceColor.needsUpdate = true;
+  }, [isDaylight]);
+
+  // Minimalist design & engineering monograph volumes on shelf
+  useEffect(() => {
+    const books = booksInstancedRef.current;
+    if (!books) return;
+    const dummy = new THREE.Object3D();
+    const palette = ['#262A35', '#D93616', '#EAE5DB', '#181A22', '#5AC8FA', '#3B404E'];
+    const color = new THREE.Color();
+    let idx = 0;
+    const shelfYs = [1.04, 1.60];
+    for (const sy of shelfYs) {
+      for (let b = 0; b < 6; b++) {
+        const h = 0.24 + ((idx * 5) % 4) * 0.03;
+        dummy.position.set(1.52 + b * 0.095, sy + h * 0.5 + 0.015, -1.23);
+        dummy.rotation.set(0, 0, idx === 9 ? 0.14 : 0);
+        dummy.scale.set(0.056, h, 0.22);
+        dummy.updateMatrix();
+        books.setMatrixAt(idx, dummy.matrix);
+        color.set(palette[idx % palette.length]);
+        books.setColorAt(idx, color);
+        idx++;
+      }
+    }
+    books.instanceMatrix.needsUpdate = true;
+    if (books.instanceColor) books.instanceColor.needsUpdate = true;
+  }, []);
+
+  const accentHex = isDaylight ? '#0E63E5' : '#5AC8FA';
+  const vermilionHex = isDaylight ? '#D93616' : '#FF4B2B';
+
+  const mats = useMemo(() => {
+    const wall = new THREE.MeshStandardMaterial({
+      color: '#101218',
+      roughness: 0.9,
+      metalness: 0.04,
+    });
+    const slats = new THREE.MeshStandardMaterial({
+      color: '#261E19',
+      roughness: 0.68,
+      metalness: 0.08,
+    });
+    const floor = new THREE.MeshStandardMaterial({
+      color: '#0A0B0F',
+      roughness: 0.82,
+      metalness: 0.08,
+    });
+    const rug = new THREE.MeshStandardMaterial({
+      color: '#12141B',
+      roughness: 0.95,
+      metalness: 0,
+    });
+    const desk = new THREE.MeshStandardMaterial({
+      color: '#191C24',
+      roughness: 0.42,
+      metalness: 0.28,
+    });
+    const hardware = new THREE.MeshStandardMaterial({
+      color: '#12141A',
+      roughness: 0.56,
+      metalness: 0.24,
+    });
+    const brushedMetal = new THREE.MeshStandardMaterial({
+      color: '#2C313C',
+      roughness: 0.25,
+      metalness: 0.86,
+    });
+    const speakerRing = new THREE.MeshStandardMaterial({
+      color: '#5AC8FA',
+      roughness: 0.25,
+      metalness: 0.8,
+    });
+    const ceramic = new THREE.MeshStandardMaterial({
+      color: '#E7E4DC',
+      roughness: 0.34,
+      metalness: 0.06,
+    });
+    const instancedBook = new THREE.MeshStandardMaterial({
+      roughness: 0.72,
+      metalness: 0.05,
+    });
+    const instancedKeycaps = new THREE.MeshStandardMaterial({
+      roughness: 0.45,
+      metalness: 0.25,
+    });
+    const crease = new THREE.LineBasicMaterial({
+      color: '#2B303C',
+      transparent: true,
+      opacity: 0.35,
+    });
+    const screenCodeMat = new THREE.MeshBasicMaterial({
+      map: codeScreen.texture,
+    });
+    const screenTimelineMat = new THREE.MeshBasicMaterial({
+      map: timelineScreen.texture,
+    });
+    const windowSkyMat = new THREE.MeshBasicMaterial();
+
+    return {
+      wall,
+      slats,
+      floor,
+      rug,
+      desk,
+      hardware,
+      brushedMetal,
+      speakerRing,
+      ceramic,
+      instancedBook,
+      instancedKeycaps,
+      crease,
+      screenCodeMat,
+      screenTimelineMat,
+      windowSkyMat,
+    };
+  }, [codeScreen.texture, timelineScreen.texture]);
+
+  // Update colors & wireframe in-place so theme swaps never stall WebGL with PMREM recompiles
+  useEffect(() => {
+    mats.wall.color.set(isDaylight ? '#EFECE3' : '#101218');
+    mats.slats.color.set(isDaylight ? '#B39374' : '#261E19');
+    mats.floor.color.set(isDaylight ? '#E2DDD1' : '#0A0B0F');
+    mats.rug.color.set(isDaylight ? '#D6D0C2' : '#12141B');
+    mats.desk.color.set(isDaylight ? '#E4DFD4' : '#191C24');
+    mats.hardware.color.set(isDaylight ? '#262932' : '#12141A');
+    mats.brushedMetal.color.set(isDaylight ? '#C4C0B7' : '#2C313C');
+    mats.speakerRing.color.set(accentHex);
+    mats.ceramic.color.set(isDaylight ? '#FAF8F4' : '#E7E4DC');
+    mats.crease.color.set(isDaylight ? '#111318' : '#2B303C');
+    mats.crease.opacity = debugMode ? 0.85 : 0.35;
+    mats.windowSkyMat.map = isDaylight ? skyTextures.day : skyTextures.night;
+    mats.windowSkyMat.needsUpdate = true;
+
+    const wfTargets = [
+      mats.wall,
+      mats.slats,
+      mats.floor,
+      mats.rug,
+      mats.desk,
+      mats.hardware,
+      mats.brushedMetal,
+      mats.speakerRing,
+      mats.ceramic,
+      mats.instancedBook,
+      mats.instancedKeycaps,
+      mats.screenCodeMat,
+      mats.screenTimelineMat,
+      mats.windowSkyMat,
+    ];
+    for (const mat of wfTargets) {
+      mat.wireframe = debugMode;
+    }
+  }, [mats, isDaylight, accentHex, debugMode]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(mats).forEach((m) => m.dispose());
+    };
+  }, [mats]);
+
+  useEffect(() => {
+    diveTweenRef.current?.kill();
+
+    if (diving) {
+      foley.playZoomWhoosh(false);
+      if (reducedMotion) {
+        Object.assign(cameraProxyRef.current, SKULL_CAMERA);
+        onDiveComplete();
+        return;
+      }
+      const tl = gsap.timeline({ onComplete: onDiveComplete });
+      tl.to(cameraProxyRef.current, {
+        ...SKULL_CAMERA,
+        duration: 0.85,
+        ease: 'power4.inOut',
+      });
+      diveTweenRef.current = tl;
+    } else {
+      const tl = gsap.timeline();
+      tl.to(cameraProxyRef.current, {
+        ...REST_CAMERA,
+        duration: reducedMotion ? 0.15 : 0.65,
+        ease: 'power3.out',
+      });
+      diveTweenRef.current = tl;
+    }
+
+    return () => {
+      diveTweenRef.current?.kill();
+    };
+  }, [diving, reducedMotion, onDiveComplete]);
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      pointerNdcRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNdcRef.current.y = -((e.clientY / window.innerHeight) * 2 - 1);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onMove);
+  }, []);
+
+  const handleHover = useCallback(
+    (info: RoomHoverInfo | null) => {
+      setHeadHovered(info?.target === 'head');
+      onHoverTarget(info);
+    },
+    [onHoverTarget]
+  );
+
+  useEffect(() => {
+    if (!paused) return;
+    setHeadHovered(false);
+    onHoverTarget(null);
+    invalidate();
+    const raf = window.requestAnimationFrame(() => invalidate());
+    return () => window.cancelAnimationFrame(raf);
+  }, [paused, invalidate, onHoverTarget]);
+
+  const handleBodyPoke = useCallback(() => {
+    const nextStage = (pokeStage % 3) + 1;
+    setPokeStage(nextStage);
+    foley.playMechanicalClick();
+    onAvatarBubble(AVATAR_POKE_LINES[nextStage - 1]);
+
+    if (nextStage === 3) {
+      setBodyIgnoring(true);
+      if (ignoreTimeoutRef.current !== null) {
+        window.clearTimeout(ignoreTimeoutRef.current);
+      }
+      ignoreTimeoutRef.current = window.setTimeout(() => {
+        setBodyIgnoring(false);
+        ignoreTimeoutRef.current = null;
+      }, 6000);
+    }
+  }, [pokeStage, onAvatarBubble]);
+
+  const handleCoffeeClick = useCallback(() => {
+    const next = onIncrementCoffee();
+    const caption = COFFEE_MUG_CAPTIONS[(next - 1) % COFFEE_MUG_CAPTIONS.length];
+    foley.playPaperFlick();
+    onSipBubble(caption);
+  }, [onIncrementCoffee, onSipBubble]);
+
+  const fpsAccumulator = useRef({ frames: 0, time: 0, lastTick12: -1 });
+
+  useFrame((_, rawDelta) => {
+    timer.update();
+    const delta = Math.min(rawDelta, 0.05);
+    const elapsed = timer.getElapsed();
+
+    const acc = fpsAccumulator.current;
+    acc.frames += 1;
+    acc.time += delta;
+
+    const tick12 = Math.floor(elapsed * 12);
+    if (tick12 !== acc.lastTick12) {
+      acc.lastTick12 = tick12;
+      codeScreen.update(tick12, isDaylight);
+      timelineScreen.update(tick12, isDaylight);
+
+      if (steamGroupRef.current && !reducedMotion) {
+        steamGroupRef.current.children.forEach((puff, i) => {
+          const cycle = ((tick12 + i * 4) % 12) / 12;
+          puff.position.y = 0.90 + cycle * 0.22;
+          puff.position.x = -0.16 + Math.sin(cycle * Math.PI * 2 + i) * 0.015;
+          puff.scale.setScalar(0.55 + (1 - cycle) * 0.45);
+        });
+      }
+    }
+
+    if (acc.time >= 0.35) {
+      const fps = Math.round(acc.frames / acc.time);
+      acc.frames = 0;
+      acc.time = 0;
+      if (debugMode) {
+        onUpdateTelemetry({
+          fps,
+          drawCalls: gl.info.render.calls,
+          triangles: gl.info.render.triangles,
+          geometries: gl.info.memory.geometries,
+          textures: gl.info.memory.textures,
+          cursorNdcX: pointerNdcRef.current.x,
+          cursorNdcY: pointerNdcRef.current.y,
+        });
+      }
+    }
+
+    const proxy = cameraProxyRef.current;
+    const parallaxScale = diving || reducedMotion ? 0 : 1;
+    const targetCamX = proxy.px + pointerNdcRef.current.x * 0.11 * parallaxScale;
+    const targetCamY = proxy.py + pointerNdcRef.current.y * 0.06 * parallaxScale;
+
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamX, 8, delta);
+    camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamY, 8, delta);
+    camera.position.z = THREE.MathUtils.damp(camera.position.z, proxy.pz, 10, delta);
+
+    if (camera instanceof THREE.PerspectiveCamera && Math.abs(camera.fov - proxy.fov) > 0.05) {
+      camera.fov = THREE.MathUtils.damp(camera.fov, proxy.fov, 10, delta);
+      camera.updateProjectionMatrix();
+    }
+
+    lookTargetVec.set(proxy.tx, proxy.ty, proxy.tz);
+    camera.lookAt(lookTargetVec);
+  });
+
+  return (
+    <>
+      <color attach="background" args={[isDaylight ? '#ECE8DF' : '#08090D']} />
+      <fog attach="fog" args={[isDaylight ? '#ECE8DF' : '#08090D', 5.2, 12.5]} />
+
+      {/* Crisp Atmospheric Fill + Architectural Chiaroscuro Key Rig */}
+      <ambientLight intensity={isDaylight ? 0.58 : 0.06} />
+      <hemisphereLight
+        intensity={isDaylight ? 1.25 : 0.55}
+        color={isDaylight ? '#FFF8EE' : '#9EB6E0'}
+        groundColor={isDaylight ? '#CEC7B8' : '#141720'}
+      />
+      <directionalLight
+        castShadow
+        position={isDaylight ? [2.8, 4.6, 2.8] : [-2.2, 3.8, 2.2]}
+        intensity={isDaylight ? 2.15 : 1.35}
+        color={isDaylight ? '#FFF4E2' : '#B7D4F5'}
+        shadow-mapSize={[512, 512]}
+        shadow-bias={-0.0004}
+        shadow-camera-left={-2.8}
+        shadow-camera-right={2.8}
+        shadow-camera-top={2.8}
+        shadow-camera-bottom={-2.8}
+      />
+      {/* Desk Lamp Warm Tungsten Pool */}
+      <pointLight
+        position={[-0.52, 1.24, -0.38]}
+        intensity={isDaylight ? 0.7 : 2.8}
+        distance={3.6}
+        color={isDaylight ? '#FFEAD0' : '#FFB088'}
+      />
+      {/* Display Cool Optical Reflection */}
+      <pointLight
+        position={[0.46, 1.2, -0.18]}
+        intensity={isDaylight ? 0.3 : 1.2}
+        distance={3.2}
+        color={accentHex}
+      />
+
+      {/* Floor & Matte Studio Carpet */}
+      <mesh geometry={mergedGeoms.roomFloor} material={mats.floor} receiveShadow />
+      <mesh position={[0.25, 0.005, 0.05]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={mats.rug}>
+        <planeGeometry args={[2.8, 2.1]} />
+      </mesh>
+
+      {/* Back Wall + 34 Acoustic Timber Slats */}
+      <mesh geometry={mergedGeoms.roomArchitecture} material={mats.wall} receiveShadow />
+      <instancedMesh
+        ref={slatsInstancedRef}
+        args={[undefined, undefined, 34]}
+        material={mats.slats}
+        castShadow
+        receiveShadow
+      >
+        <boxGeometry args={[1, 1, 1]} />
+      </instancedMesh>
+
+      {/* Clerestory Diffused Architectural Window (Toggles Midnight <-> Daylight) */}
+      <group
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleTheme();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          handleHover({
+            target: 'window',
+            label: '[ LIGHTING MODE ]',
+            hint: isDaylight ? 'SWITCH TO MIDNIGHT ATELIER' : 'SWITCH TO DAYLIGHT STUDIO',
+            screenX: e.clientX,
+            screenY: e.clientY,
+          });
+        }}
+        onPointerOut={() => handleHover(null)}
+      >
+        <mesh position={[-1.18, 1.77, -1.39]} material={mats.windowSkyMat}>
+          <planeGeometry args={[1.82, 1.48]} />
+        </mesh>
+      </group>
+
+      {/* Workstation Desk + Peripherals + 60 Instanced Keycaps */}
+      <mesh geometry={mergedGeoms.deskArchitecture} material={mats.desk} castShadow receiveShadow />
+      <mesh geometry={mergedGeoms.peripheralHardware} material={mats.hardware} castShadow receiveShadow />
+      <lineSegments geometry={mergedGeoms.deskEdges} material={mats.crease} />
+      <instancedMesh
+        ref={keycapsInstancedRef}
+        args={[undefined, undefined, 60]}
+        material={mats.instancedKeycaps}
+        castShadow
+      >
+        <boxGeometry args={[1, 1, 1]} />
+      </instancedMesh>
+
+      {/* Speaker Acoustic Tweeter Rings */}
+      <mesh position={[-0.18, 0.94, -0.51]} rotation={[0, 0.26, 0]} material={mats.speakerRing}>
+        <torusGeometry args={[0.045, 0.005, 12, 32]} />
+      </mesh>
+      <mesh position={[1.01, 0.94, -0.44]} rotation={[0, -0.44, 0]} material={mats.speakerRing}>
+        <torusGeometry args={[0.045, 0.005, 12, 32]} />
+      </mesh>
+
+      {/* Primary Ultrawide Reference Display (Opens Web Engineering Showcase) */}
+      <group position={[0.46, 1.15, -0.46]} rotation={[0, -0.10, 0]}>
+        {/* Anodized pillar neck & foot */}
+        <mesh position={[0, -0.24, -0.05]} material={mats.brushedMetal} castShadow>
+          <boxGeometry args={[0.075, 0.28, 0.045]} />
+        </mesh>
+        <mesh position={[0, -0.37, -0.01]} material={mats.brushedMetal} castShadow>
+          <boxGeometry args={[0.32, 0.012, 0.18]} />
+        </mesh>
+        <group
+            onClick={(e) => {
+            e.stopPropagation();
+            foley.playPaperFlick();
+            onOpenMonitorShowcase('projects');
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            handleHover({
+              target: 'monitor',
+              label: '[ WORK ARCHIVE ]',
+              hint: 'OPEN 5 LIVE BUILDS',
+              screenX: e.clientX,
+              screenY: e.clientY,
+            });
+          }}
+          onPointerOut={() => handleHover(null)}
+        >
+          <mesh material={mats.hardware} castShadow>
+            <boxGeometry args={[1.18, 0.56, 0.032]} />
+          </mesh>
+          <mesh position={[0, 0, 0.018]} material={mats.screenCodeMat}>
+            <planeGeometry args={[1.12, 0.51]} />
+          </mesh>
+        </group>
+
+        {/* Precision Debug CAD Wireframe Button on Bezel Corner */}
+        <mesh
+          position={[0.53, -0.245, 0.02]}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleDebug();
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            handleHover({
+              target: 'debug-sticker',
+              label: '[ CAD TELEMETRY ]',
+              hint: debugMode ? 'EXIT WIREFRAME VIEW' : 'INSPECT GEOMETRY & FPS',
+              screenX: e.clientX,
+              screenY: e.clientY,
+            });
+          }}
+          onPointerOut={() => handleHover(null)}
+        >
+          <boxGeometry args={[0.095, 0.032, 0.014]} />
+          <meshBasicMaterial color={debugMode ? accentHex : vermilionHex} />
+        </mesh>
+      </group>
+
+      {/* Secondary Tilted Display (Opens Philosophy & What I Do) */}
+      <group
+        position={[1.14, 1.13, 0.06]}
+        rotation={[0, -0.78, 0]}
+        onClick={(e) => {
+          e.stopPropagation();
+          foley.playPaperFlick();
+          onOpenMonitorShowcase('philosophy');
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          handleHover({
+            target: 'monitor',
+            label: '[ PHILOSOPHY ]',
+            hint: 'DESIGN / DEVELOP & SERVICES',
+            screenX: e.clientX,
+            screenY: e.clientY,
+          });
+        }}
+        onPointerOut={() => handleHover(null)}
+      >
+        <mesh position={[0, -0.22, -0.04]} material={mats.brushedMetal} castShadow>
+          <boxGeometry args={[0.06, 0.25, 0.04]} />
+        </mesh>
+        <mesh position={[0, -0.35, 0]} material={mats.brushedMetal} castShadow>
+          <boxGeometry args={[0.24, 0.01, 0.16]} />
+        </mesh>
+        <mesh material={mats.hardware} castShadow>
+          <boxGeometry args={[0.68, 0.50, 0.03]} />
+        </mesh>
+        <mesh position={[0, 0, 0.017]} material={mats.screenTimelineMat}>
+          <planeGeometry args={[0.63, 0.45]} />
+        </mesh>
+      </group>
+
+      {/* Cantilever Architect Desk Lamp (Toggles Midnight <-> Daylight) */}
+      <group
+        position={[-0.82, 0.768, -0.54]}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleTheme();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          handleHover({
+            target: 'lamp',
+            label: '[ STUDIO LAMP ]',
+            hint: isDaylight ? 'DIM TO MIDNIGHT MODE' : 'SWITCH TO DAYLIGHT',
+            screenX: e.clientX,
+            screenY: e.clientY,
+          });
+        }}
+        onPointerOut={() => handleHover(null)}
+      >
+        <mesh position={[0, 0.014, 0]} material={mats.brushedMetal} castShadow>
+          <cylinderGeometry args={[0.095, 0.105, 0.028, 36]} />
+        </mesh>
+        <mesh position={[0.04, 0.26, 0.03]} rotation={[0.14, 0, -0.18]} material={mats.hardware} castShadow>
+          <cylinderGeometry args={[0.011, 0.011, 0.52, 16]} />
+        </mesh>
+        <mesh position={[0.16, 0.49, 0.08]} rotation={[0.2, 0, -1.05]} material={mats.hardware} castShadow>
+          <cylinderGeometry args={[0.01, 0.01, 0.34, 16]} />
+        </mesh>
+        <mesh position={[0.28, 0.48, 0.14]} rotation={[0.22, 0, -0.45]} material={mats.brushedMetal} castShadow>
+          <cylinderGeometry args={[0.055, 0.082, 0.14, 32]} />
+        </mesh>
+        <mesh position={[0.295, 0.42, 0.155]}>
+          <sphereGeometry args={[0.032, 16, 16]} />
+          <meshBasicMaterial color={isDaylight ? '#FFF4DE' : '#FFE0C2'} />
+        </mesh>
+      </group>
+
+      {/* Pour-Over Espresso Cup on Circular Coaster */}
+      <group
+        position={[-0.16, 0.768, 0.18]}
+        onClick={(e) => {
+          e.stopPropagation();
+          handleCoffeeClick();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          handleHover({
+            target: 'mug',
+            label: '[ SESSION LOG ]',
+            hint: 'LOG STUDIO ESPRESSO',
+            screenX: e.clientX,
+            screenY: e.clientY,
+          });
+        }}
+        onPointerOut={() => handleHover(null)}
+      >
+        <mesh position={[0, 0.005, 0]} material={mats.hardware} receiveShadow>
+          <cylinderGeometry args={[0.068, 0.068, 0.01, 32]} />
+        </mesh>
+        <mesh position={[0, 0.055, 0]} material={mats.ceramic} castShadow>
+          <cylinderGeometry args={[0.044, 0.036, 0.092, 28]} />
+        </mesh>
+        <mesh position={[0, 0.098, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.038, 24]} />
+          <meshBasicMaterial color="#24130A" />
+        </mesh>
+      </group>
+
+      {/* Subtle Rising Steam Wisps */}
+      <group ref={steamGroupRef}>
+        {[0, 1, 2].map((idx) => (
+          <mesh key={idx} position={[-0.16, 0.90 + idx * 0.06, 0.18]}>
+            <sphereGeometry args={[0.012, 10, 10]} />
+            <meshBasicMaterial color={isDaylight ? '#8E887E' : '#F2EFE9'} transparent opacity={0.22} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Floating Monograph Shelf (Opens Staggered Skills & Origin Dossier) */}
+      <group
+        onClick={(e) => {
+          e.stopPropagation();
+          foley.playPaperFlick();
+          onOpenBookshelf();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          handleHover({
+            target: 'bookshelf',
+            label: '[ SKILLS & RESUME ]',
+            hint: 'OPEN STAGGERED SKILLS GRID',
+            screenX: e.clientX,
+            screenY: e.clientY,
+          });
+        }}
+        onPointerOut={() => handleHover(null)}
+      >
+        <mesh geometry={mergedGeoms.bookshelfFrame} material={mats.desk} castShadow receiveShadow />
+        <instancedMesh
+          ref={booksInstancedRef}
+          args={[undefined, undefined, 12]}
+          material={mats.instancedBook}
+          castShadow
+        >
+          <boxGeometry args={[1, 1, 1]} />
+        </instancedMesh>
+      </group>
+
+      {/* Kinetic Optical Mind Core Sculpture (or Drop-In Custom GLB Avatar) */}
+      <AvatarRig
+        paused={paused}
+        theme={theme}
+        gradientMap={gradientMap}
+        debugMode={debugMode}
+        isHeadHovered={headHovered}
+        isBodyIgnoring={bodyIgnoring}
+        pointerNdcRef={pointerNdcRef}
+        onHoverTarget={handleHover}
+        onClickHead={onStartHeadDive}
+        onClickBody={handleBodyPoke}
+      />
+    </>
+  );
+}
+
+export default function DigitalHome3D(props: DigitalHome3DProps) {
+  const {
+    paused,
+    diving,
+    onStartHeadDive,
+    onOpenSkills,
+    onHoverTarget: onHoverTargetProp,
+  } = props;
+  const [sipBubble, setSipBubble] = useState<string | null>(null);
+  const [avatarBubble, setAvatarBubble] = useState<string | null>(null);
+  const [hoveredTarget, setHoveredTarget] = useState(false);
+  const [scrollCueVisible, setScrollCueVisible] = useState(false);
+  const sipTimerRef = useRef<number | null>(null);
+  const avatarTimerRef = useRef<number | null>(null);
+  const scrollCueTimerRef = useRef<number | null>(null);
+
+  const handleForwardHover = useCallback(
+    (info: RoomHoverInfo | null) => {
+      setHoveredTarget(Boolean(info?.target));
+      onHoverTargetProp(info);
+    },
+    [onHoverTargetProp]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (sipTimerRef.current !== null) window.clearTimeout(sipTimerRef.current);
+      if (avatarTimerRef.current !== null) window.clearTimeout(avatarTimerRef.current);
+      if (scrollCueTimerRef.current !== null) window.clearTimeout(scrollCueTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (paused || diving) {
+      setScrollCueVisible(false);
+      return;
+    }
+    const handleWheelPrompt = (e: WheelEvent) => {
+      if (e.deltaY <= 8) return;
+      setScrollCueVisible(true);
+      if (scrollCueTimerRef.current !== null) window.clearTimeout(scrollCueTimerRef.current);
+      scrollCueTimerRef.current = window.setTimeout(() => {
+        setScrollCueVisible(false);
+      }, 5500);
+    };
+    const onKeyClose = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setScrollCueVisible(false);
+    };
+    window.addEventListener('wheel', handleWheelPrompt, { passive: true });
+    window.addEventListener('keydown', onKeyClose);
+    return () => {
+      window.removeEventListener('wheel', handleWheelPrompt);
+      window.removeEventListener('keydown', onKeyClose);
+    };
+  }, [paused, diving]);
+
+  const showSipBubble = useCallback((caption: string) => {
+    setSipBubble(caption);
+    if (sipTimerRef.current !== null) window.clearTimeout(sipTimerRef.current);
+    sipTimerRef.current = window.setTimeout(() => setSipBubble(null), 3200);
+  }, []);
+
+  const showAvatarBubble = useCallback((caption: string) => {
+    setAvatarBubble(caption);
+    if (avatarTimerRef.current !== null) window.clearTimeout(avatarTimerRef.current);
+    avatarTimerRef.current = window.setTimeout(() => setAvatarBubble(null), 3600);
+  }, []);
+
+  return (
+    <main
+      data-blueprint="ROOM::CANVAS"
+      aria-label="Nagarjuna Shiva A Creative Engineering Atelier"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 10,
+        overflow: 'hidden',
+        cursor: hoveredTarget ? 'pointer' : 'default',
+      }}
+    >
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        frameloop={paused ? 'demand' : 'always'}
+        camera={{
+          position: [REST_CAMERA.px, REST_CAMERA.py, REST_CAMERA.pz],
+          fov: REST_CAMERA.fov,
+          near: 0.1,
+          far: 40,
+        }}
+        gl={{ powerPreference: 'high-performance', antialias: true }}
+        onPointerMissed={() => {
+          setHoveredTarget(false);
+          onHoverTargetProp(null);
+        }}
+      >
+        <StudioWorld
+          {...props}
+          onHoverTarget={handleForwardHover}
+          onSipBubble={showSipBubble}
+          onAvatarBubble={showAvatarBubble}
+        />
+      </Canvas>
+
+      {/* Editorial Left-Side Hero Signature (pinned cleanly over studio negative space) */}
+      {!diving && !paused && (
+        <section
+          aria-label="Hero Introduction"
+          style={{
+            position: 'fixed',
+            bottom: 'max(20px, env(safe-area-inset-bottom))',
+            left: 'max(18px, env(safe-area-inset-left))',
+            zIndex: 30,
+            maxWidth: '420px',
+            padding: '18px 24px 16px 18px',
+            borderRadius: '8px',
+            background:
+              props.theme === 'daylight'
+                ? 'radial-gradient(ellipse at 30% 60%, rgba(243, 240, 232, 0.92) 0%, rgba(243, 240, 232, 0.72) 70%, rgba(243, 240, 232, 0) 100%)'
+                : 'radial-gradient(ellipse at 30% 60%, rgba(7, 8, 11, 0.84) 0%, rgba(7, 8, 11, 0.45) 70%, rgba(7, 8, 11, 0) 100%)',
+            pointerEvents: 'none',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          <h1
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontWeight: 800,
+              fontSize: 'clamp(2.25rem, 3.8vw, 3.25rem)',
+              lineHeight: 0.96,
+              letterSpacing: '-0.035em',
+              color: 'var(--ink)',
+            }}
+          >
+            {PORTFOLIO_PROFILE.name}
+          </h1>
+
+          <p
+            style={{
+              fontSize: '0.96rem',
+              lineHeight: 1.56,
+              color: 'var(--ink-body)',
+              maxWidth: '40ch',
+            }}
+          >
+            Software & creative web engineer (B.E. CSE) crafting fast React, TypeScript & AI-augmented interfaces alongside 24fps motion cuts.
+          </p>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '10px',
+              marginTop: '4px',
+              pointerEvents: 'auto',
+            }}
+          >
+            <button
+              type="button"
+              onClick={onStartHeadDive}
+              aria-label="Dive into Optical Core to open Spatial Project Map"
+              className="comic-btn comic-btn-accent"
+            >
+              Explore Archive
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                foley.playPaperFlick();
+                setScrollCueVisible(false);
+                onOpenSkills();
+              }}
+              aria-label="Open dedicated Skills section"
+              className="hud-pill"
+              style={{ minHeight: '40px', padding: '0 14px' }}
+            >
+              Skills
+            </button>
+          </div>
+
+          <div
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.7rem',
+              color: 'var(--ink-muted)',
+              marginTop: '2px',
+            }}
+          >
+            Click the optical core or monitors to inspect
+          </div>
+        </section>
+      )}
+
+      {/* Centered Scroll-Down Studio Cue Popup */}
+      {!paused && !diving && scrollCueVisible && (
+        <div
+          onClick={() => setScrollCueVisible(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 66,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+            backgroundColor: 'rgba(7, 8, 11, 0.46)',
+            backdropFilter: 'blur(3px)',
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Interactive 3D Studio Navigation Guide"
+            className="comic-panel"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 'min(430px, 100%)',
+              padding: '20px 22px',
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--accent-cyan)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-cyan)' }}>
+                3D STUDIO · CLICK OBJECTS TO NAVIGATE
+              </span>
+              <button
+                type="button"
+                onClick={() => setScrollCueVisible(false)}
+                aria-label="Dismiss navigation popup"
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--ink-muted)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.74rem',
+                  cursor: 'pointer',
+                  padding: '2px 4px',
+                }}
+              >
+                [X]
+              </button>
+            </div>
+
+            <p style={{ fontSize: '0.9rem', lineHeight: 1.52, color: 'var(--ink-body)', margin: 0 }}>
+              Click interactive objects in the room: the <strong style={{ color: 'var(--ink)' }}>Optical Core</strong> or{' '}
+              <strong style={{ color: 'var(--ink)' }}>Monitors</strong> for projects,{' '}
+              <strong style={{ color: 'var(--ink)' }}>Bookshelf</strong> for skills,{' '}
+              <strong style={{ color: 'var(--ink)' }}>Lamp</strong> for theme, or{' '}
+              <strong style={{ color: 'var(--ink)' }}>Espresso</strong> for a studio quip.
+            </p>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '2px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setScrollCueVisible(false);
+                  onStartHeadDive();
+                }}
+                className="comic-btn comic-btn-accent"
+                style={{ minHeight: '36px', padding: '0 14px', fontSize: '0.8rem' }}
+              >
+                Click Core -&gt; Archive
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setScrollCueVisible(false);
+                  onOpenSkills();
+                }}
+                className="hud-pill"
+                style={{ minHeight: '36px', padding: '0 14px', fontSize: '0.78rem' }}
+              >
+                Open Skills
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Subtle Espresso / Pedestal Telemetry Readouts */}
+      {sipBubble && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="comic-panel"
+          style={{
+            position: 'fixed',
+            bottom: 'max(28px, env(safe-area-inset-bottom))',
+            right: 'max(28px, env(safe-area-inset-right))',
+            zIndex: 55,
+            padding: '10px 14px',
+            borderColor: 'var(--accent-vermilion)',
+            backgroundColor: 'var(--bg-elevated)',
+            color: 'var(--ink)',
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.76rem',
+            fontWeight: 600,
+          }}
+        >
+          {sipBubble}
+        </div>
+      )}
+
+      {avatarBubble && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="comic-panel"
+          style={{
+            position: 'fixed',
+            top: 'max(78px, env(safe-area-inset-top))',
+            right: 'max(28px, env(safe-area-inset-right))',
+            zIndex: 55,
+            padding: '10px 14px',
+            borderColor: 'var(--accent-cyan)',
+            backgroundColor: 'var(--bg-elevated)',
+            color: 'var(--ink)',
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.76rem',
+          }}
+        >
+          {avatarBubble}
+        </div>
+      )}
+    </main>
+  );
+}

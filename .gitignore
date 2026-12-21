@@ -1,0 +1,17 @@
+# Dependencies & build output (rebuilt automatically when deploying)
+node_modules/
+dist/
+dist-ssr/
+
+# Local secrets & logs
+.env
+.env.*
+*.log
+*.local
+
+# Local IDE / AI agent tooling
+.agent/
+.agents/
+.impeccable/
+skills-lock.json
+.vscode/
