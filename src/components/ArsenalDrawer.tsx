@@ -6,7 +6,6 @@ import {
   IconCopy,
   IconExternal,
   IconPhone,
-  IconReset,
 } from './Icons';
 import { foley } from '../audio/foley';
 import { AnimatedRays } from './AnimatedRays';
@@ -17,7 +16,6 @@ interface ArsenalDrawerProps {
   coffeeCount: number;
   reducedMotion?: boolean;
   onClose: () => void;
-  onReplayOrigin: () => void;
 }
 
 export function ArsenalDrawer({
@@ -25,7 +23,6 @@ export function ArsenalDrawer({
   coffeeCount,
   reducedMotion = false,
   onClose,
-  onReplayOrigin,
 }: ArsenalDrawerProps) {
   const [activeTab, setActiveTab] = useState<'about' | 'contact'>(initialTab);
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -410,7 +407,7 @@ export function ArsenalDrawer({
               </section>
             </div>
 
-            {/* Footer Controls */}
+            {/* Footer Quote & Coffee Log */}
             <div
               style={{
                 display: 'flex',
@@ -422,21 +419,11 @@ export function ArsenalDrawer({
                 borderTop: '1px solid var(--panel-stroke)',
               }}
             >
-              <button
-                type="button"
-                onClick={() => {
-                  foley.playPaperFlick();
-                  onClose();
-                  onReplayOrigin();
-                }}
-                className="comic-btn comic-btn-accent"
-              >
-                <IconReset />
-                <span>Replay Origin</span>
-              </button>
-
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--ink-muted)' }} className="tabular-nums">
-                {PORTFOLIO_PROFILE.quote.text} — {PORTFOLIO_PROFILE.quote.author} · Log ({coffeeCount})
+                {PORTFOLIO_PROFILE.quote.text} — {PORTFOLIO_PROFILE.quote.author}
+              </span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--ink-muted)' }} className="tabular-nums">
+                Studio Log ({coffeeCount})
               </span>
             </div>
           </div>

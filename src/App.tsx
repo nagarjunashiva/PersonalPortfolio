@@ -48,7 +48,6 @@ export default function App() {
     incrementCoffee,
     coldOpenSeen,
     markColdOpenComplete,
-    resetColdOpenForReplay,
   } = useStudioPreferences();
 
   const [activeView, setActiveView] = useState<AppView>(coldOpenSeen ? 'room' : 'cold-open');
@@ -71,15 +70,6 @@ export default function App() {
     markColdOpenComplete();
     setActiveView('room');
   }, [markColdOpenComplete]);
-
-  const handleReplayOrigin = useCallback(() => {
-    resetColdOpenForReplay();
-    setDiving(false);
-    setSelectedCase(null);
-    setArsenalTab(null);
-    setMonitorPCOpen(false);
-    setActiveView('cold-open');
-  }, [resetColdOpenForReplay]);
 
   const handleNavigateHome = useCallback(() => {
     foley.playMechanicalClick();
@@ -327,7 +317,6 @@ export default function App() {
           coffeeCount={coffeeCount}
           reducedMotion={reducedMotion}
           onClose={() => setArsenalTab(null)}
-          onReplayOrigin={handleReplayOrigin}
         />
       )}
     </>

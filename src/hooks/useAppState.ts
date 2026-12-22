@@ -121,10 +121,6 @@ export function useStudioPreferences() {
     setColdOpenSeen(true);
   }, []);
 
-  const resetColdOpenForReplay = useCallback(() => {
-    setColdOpenSeen(false);
-  }, []);
-
   return {
     theme,
     toggleTheme,
@@ -136,6 +132,5 @@ export function useStudioPreferences() {
     incrementCoffee,
     coldOpenSeen,
     markColdOpenComplete,
-    resetColdOpenForReplay,
   };
 }
