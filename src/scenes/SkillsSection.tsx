@@ -69,7 +69,7 @@ export function SkillsSection({
                 letterSpacing: '0.06em',
               }}
             >
-              SKILLS & TECHNICAL ARSENAL · MADURAI STUDIO
+              SKILLS &amp; TECHNICAL ARSENAL · MADURAI, TAMIL NADU
             </span>
             <h1
               style={{
@@ -80,7 +80,7 @@ export function SkillsSection({
                 color: 'var(--ink)',
               }}
             >
-              Full-Stack Engineering, AI Workflows & 24fps Motion
+              React, TypeScript &amp; AI-Assisted Workflows
             </h1>
           </div>
 
@@ -148,7 +148,7 @@ export function SkillsSection({
               </h2>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
                 {group.items.map((item) => (
-                  <span key={item} className="tag-chip">
+                  <span key={item} className="comic-chip">
                     {item}
                   </span>
                 ))}
@@ -207,6 +207,57 @@ export function SkillsSection({
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Freelance Experience, Education & Certifications from Resume */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: '14px',
+            paddingTop: '14px',
+            borderTop: '1px solid var(--panel-stroke)',
+          }}
+        >
+          <article className="comic-panel" style={{ padding: '18px', backgroundColor: 'var(--bg-paper)' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-vermilion)' }}>
+              EXPERIENCE · 2023 – PRESENT
+            </div>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.12rem', fontWeight: 800, marginTop: '6px', color: 'var(--ink)' }}>
+              {PORTFOLIO_PROFILE.experience[0]?.role} · {PORTFOLIO_PROFILE.experience[0]?.company}
+            </h2>
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '10px' }}>
+              {PORTFOLIO_PROFILE.experience[0]?.points.map((pt) => (
+                <li key={pt} style={{ fontSize: '0.86rem', lineHeight: 1.5, color: 'var(--ink-body)', paddingLeft: '10px', borderLeft: '2px solid var(--panel-stroke)' }}>
+                  {pt}
+                </li>
+              ))}
+            </ul>
+          </article>
+
+          <article className="comic-panel" style={{ padding: '18px', backgroundColor: 'var(--bg-paper)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-cyan)' }}>
+                EDUCATION
+              </div>
+              <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.04rem', marginTop: '4px', color: 'var(--ink)' }}>
+                {PORTFOLIO_PROFILE.education.degree}
+              </div>
+              <div style={{ fontSize: '0.88rem', color: 'var(--ink-body)', marginTop: '2px' }}>
+                {PORTFOLIO_PROFILE.education.institution} · {PORTFOLIO_PROFILE.education.period} ({PORTFOLIO_PROFILE.education.score})
+              </div>
+            </div>
+            <div style={{ borderTop: '1px solid var(--panel-stroke)', paddingTop: '10px' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '6px' }}>
+                CERTIFICATIONS
+              </div>
+              {PORTFOLIO_PROFILE.certifications.map((cert) => (
+                <div key={cert.title} style={{ fontSize: '0.86rem', color: 'var(--ink-body)', lineHeight: 1.45 }}>
+                  <strong style={{ color: 'var(--ink)' }}>{cert.title}</strong> — {cert.issuer}
+                </div>
+              ))}
+            </div>
+          </article>
         </div>
 
         {/* Clean Footer Redirect Bar */}

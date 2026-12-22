@@ -25,24 +25,24 @@ interface SkillTileSpec {
 }
 
 const STAGGERED_SKILL_TILES: SkillTileSpec[] = [
-  { name: 'Gemini / OpenAI', pillar: 'AI APIs', detail: 'LLM integrations & streaming', accent: 'vermilion', iconKind: 'ai' },
-  { name: 'Prompt Eng.', pillar: 'Workflows', detail: 'Zero-shot & rubric chains', accent: 'cyan', iconKind: 'ai' },
-  { name: 'React.js', pillar: 'Frontend', detail: 'Concurrent UI & custom hooks', accent: 'cyan', iconKind: 'code' },
-  { name: 'TypeScript', pillar: 'Frontend', detail: 'Strict zero-any architecture', accent: 'vermilion', iconKind: 'code' },
-  { name: 'Python', pillar: 'Backend', detail: 'Scripting & automation services', accent: 'cyan', iconKind: 'terminal' },
-  { name: 'MongoDB', pillar: 'Databases', detail: 'Document schemas & queries', accent: 'vermilion', iconKind: 'data' },
-  { name: 'Git & GitHub', pillar: 'Workflows', detail: 'Branching & review pipelines', accent: 'cyan', iconKind: 'ops' },
-  { name: 'JSON Outputs', pillar: 'AI APIs', detail: 'Typed schema validation', accent: 'cyan', iconKind: 'ai' },
-  { name: 'Cursor / Copilot', pillar: 'AI Dev', detail: 'AI-assisted refactoring & QA', accent: 'vermilion', iconKind: 'terminal' },
-  { name: 'Tailwind CSS', pillar: 'Frontend', detail: 'Design token utility styling', accent: 'cyan', iconKind: 'code' },
-  { name: 'JavaScript ES6+', pillar: 'Frontend', detail: 'Async fetch & DOM engineering', accent: 'vermilion', iconKind: 'code' },
-  { name: 'REST APIs', pillar: 'Backend', detail: 'TMDB, auth & paginated data', accent: 'cyan', iconKind: 'data' },
-  { name: 'IndexedDB', pillar: 'Storage', detail: 'Offline-first local persistence', accent: 'vermilion', iconKind: 'data' },
-  { name: 'Vercel', pillar: 'Cloud', detail: 'Production preview & CI deploys', accent: 'cyan', iconKind: 'ops' },
-  { name: 'RAG Basics', pillar: 'AI Systems', detail: 'Context retrieval grounding', accent: 'vermilion', iconKind: 'ai' },
-  { name: 'Vite / HTML5', pillar: 'Frontend', detail: 'Sub-second builds & CSS3 a11y', accent: 'cyan', iconKind: 'code' },
-  { name: 'Postman', pillar: 'Testing', detail: 'Endpoint contracts & auth debug', accent: 'vermilion', iconKind: 'terminal' },
-  { name: 'Web Security', pillar: 'Security', detail: 'XSS guards, CSP & strict host checks', accent: 'cyan', iconKind: 'ops' },
+  { name: 'Prompt Eng.', pillar: 'AI Workflows', detail: 'Rapid iteration & AI-assisted logic', accent: 'vermilion', iconKind: 'ai' },
+  { name: 'Cursor AI', pillar: 'AI Workflows', detail: 'Prototyping, refactoring & debugging', accent: 'cyan', iconKind: 'ai' },
+  { name: 'React.js', pillar: 'Frontend', detail: 'Component state & scalable UI', accent: 'cyan', iconKind: 'code' },
+  { name: 'TypeScript', pillar: 'Frontend', detail: 'Strict typed web applications', accent: 'vermilion', iconKind: 'code' },
+  { name: 'Python', pillar: 'Backend', detail: 'Backend scripting & logic', accent: 'cyan', iconKind: 'terminal' },
+  { name: 'MongoDB', pillar: 'Backend', detail: 'Document schemas & data storage', accent: 'vermilion', iconKind: 'data' },
+  { name: 'Git & GitHub', pillar: 'Deployment', detail: 'Version control & source repositories', accent: 'cyan', iconKind: 'ops' },
+  { name: 'GitHub Copilot', pillar: 'AI Workflows', detail: 'AI-assisted pair programming', accent: 'cyan', iconKind: 'ai' },
+  { name: 'JavaScript ES6+', pillar: 'Frontend', detail: 'Interactive DOM & async fetching', accent: 'vermilion', iconKind: 'code' },
+  { name: 'Tailwind CSS', pillar: 'Frontend', detail: 'Clean responsive styling', accent: 'cyan', iconKind: 'code' },
+  { name: 'RESTful APIs', pillar: 'Backend', detail: 'API contracts & live data sync', accent: 'vermilion', iconKind: 'data' },
+  { name: 'Async Fetch', pillar: 'Backend', detail: 'Optimized asynchronous data loading', accent: 'cyan', iconKind: 'data' },
+  { name: 'Vercel', pillar: 'Deployment', detail: 'Full lifecycle production deploys', accent: 'vermilion', iconKind: 'ops' },
+  { name: 'Vite', pillar: 'Frontend', detail: 'Fast frontend build pipeline', accent: 'cyan', iconKind: 'code' },
+  { name: 'HTML5', pillar: 'Frontend', detail: 'Semantic accessible document markup', accent: 'vermilion', iconKind: 'code' },
+  { name: 'CSS3', pillar: 'Frontend', detail: 'Modern layout grids & animations', accent: 'cyan', iconKind: 'code' },
+  { name: 'Postman', pillar: 'Tools', detail: 'API testing & payload validation', accent: 'vermilion', iconKind: 'terminal' },
+  { name: 'Responsive UI', pillar: 'Frontend', detail: 'Tested across desktop & mobile screens', accent: 'cyan', iconKind: 'code' },
 ];
 
 interface PillarVisualMeta {
@@ -52,10 +52,10 @@ interface PillarVisualMeta {
 }
 
 const PILLAR_META: PillarVisualMeta[] = [
-  { shortTitle: 'AI / LLM', accentToken: 'vermilion', icon: <IconSparkAI width={18} height={18} /> },
+  { shortTitle: 'AI Workflows', accentToken: 'vermilion', icon: <IconSparkAI width={18} height={18} /> },
   { shortTitle: 'Frontend', accentToken: 'cyan', icon: <IconCode width={18} height={18} /> },
   { shortTitle: 'Backend', accentToken: 'cyan', icon: <IconDatabase width={18} height={18} /> },
-  { shortTitle: 'Cloud', accentToken: 'vermilion', icon: <IconShield width={18} height={18} /> },
+  { shortTitle: 'Deploy', accentToken: 'vermilion', icon: <IconShield width={18} height={18} /> },
 ];
 
 function renderTileIcon(kind: SkillTileSpec['iconKind']) {

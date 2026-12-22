@@ -69,6 +69,35 @@ const SKILLS_DOC_TEXT = PORTFOLIO_PROFILE.skillGroups
   .map((g) => `[${g.category.toUpperCase()}]\n- ${g.items.join('\n- ')}`)
   .join('\n\n');
 
+const RESUME_DOC_TEXT = `${PORTFOLIO_PROFILE.name}
+${PORTFOLIO_PROFILE.role}
+${PORTFOLIO_PROFILE.location} | ${PORTFOLIO_PROFILE.phone} | ${PORTFOLIO_PROFILE.email}
+LinkedIn: linkedin.com/in/nagarjuna-shiva-a-34b35a217 | GitHub: github.com/nagarjunashiva
+Portfolio: personalportfolio-smoky-kappa.vercel.app
+
+PROFESSIONAL SUMMARY
+${PORTFOLIO_PROFILE.bio.join(' ')}
+
+TECHNICAL SKILLS
+${SKILLS_DOC_TEXT}
+
+EXPERIENCE
+${PORTFOLIO_PROFILE.experience
+  .map((e) => `${e.role} (${e.company} | ${e.period})\n${e.points.map((p) => `- ${p}`).join('\n')}`)
+  .join('\n\n')}
+
+KEY DEPLOYED PROJECTS
+${PORTFOLIO_PROJECTS.slice(0, 5)
+  .map((p) => `${p.title} — ${p.subtitle} (${p.durationOrStack})\n${p.links[0]?.href ?? ''}\n- ${p.summary}`)
+  .join('\n\n')}
+
+EDUCATION
+${PORTFOLIO_PROFILE.education.degree} — ${PORTFOLIO_PROFILE.education.institution}
+${PORTFOLIO_PROFILE.education.period} | ${PORTFOLIO_PROFILE.education.score}
+
+CERTIFICATIONS
+${PORTFOLIO_PROFILE.certifications.map((c) => `- ${c.title} — ${c.issuer}`).join('\n')}`;
+
 const FOLDER_META: Record<ExplorerFolder, { label: string; path: string }> = {
   games: { label: 'Games', path: 'This PC > Desktop > Games' },
   desktop: { label: 'Desktop', path: 'This PC > Desktop' },
@@ -1056,8 +1085,13 @@ export function MonitorTerminalModal({
                   ) : currentFolder === 'documents' ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {[
+                        {
+                          title: 'Resume_Nagarjuna_Shiva.txt',
+                          desc: 'Complete 1-page Web Developer Resume (Summary, Stack, Experience, Projects, Education)',
+                          run: () => openAppWindow('notepad', { noteText: RESUME_DOC_TEXT }),
+                        },
+                        { title: 'skills_matrix.txt', desc: 'AI Workflows, Frontend, Backend & Deployment', run: () => openAppWindow('notepad', { noteText: SKILLS_DOC_TEXT }) },
                         { title: 'notes.txt', desc: 'Editable portfolio & deployment checklist', run: () => openAppWindow('notepad') },
-                        { title: 'skills_matrix.txt', desc: 'AI Workflows, React, TypeScript & Cloud stack', run: () => openAppWindow('notepad', { noteText: SKILLS_DOC_TEXT }) },
                       ]
                         .filter((f) => filterMatches(f.title + f.desc))
                         .map((doc) => (

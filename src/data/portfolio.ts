@@ -2,15 +2,15 @@ import type { BrainHubMeta, PortfolioProfile, ProjectItem } from '../types/portf
 
 export const PORTFOLIO_PROFILE: PortfolioProfile = {
   name: 'NAGARJUNA SHIVA A',
-  role: 'Web Developer · Front-End & CSE Graduate',
+  role: 'Web Developer · React, TypeScript & AI-Assisted Workflows',
   location: 'Madurai, Tamil Nadu',
   timezone: 'Asia/Kolkata',
   birthDate: '05.09.2001',
   email: 'nagarjunashiva5901@gmail.com',
   phone: '+91 9080813367',
-  portfolioUrl: 'https://restart-woad.vercel.app',
+  portfolioUrl: 'https://personalportfolio-smoky-kappa.vercel.app',
   headline:
-    'Building visually engaging, user-centered web experiences through clean code, modern frameworks and thoughtful design.',
+    'Computer Science graduate (7.9 CGPA) and Web Developer specializing in modern React/TypeScript web applications, RESTful API integration, and AI-assisted development workflows.',
   philosophy:
     'With a dedicated approach to problem-solving and a drive for excellence — I create visually engaging and user-centered designs that enhance the overall experience. Every pixel serves a purpose. Every interaction tells a story.',
   quote: {
@@ -35,61 +35,46 @@ export const PORTFOLIO_PROFILE: PortfolioProfile = {
     },
   ],
   bio: [
-    'Computer Science graduate and front-end developer focused on building engaging web experiences with HTML, CSS, JavaScript, and React.js. With a background in motion graphics, video editing, and photography, I combine creativity with technical problem-solving.',
-    'From production deployments on Vercel to full-stack MERN workflows, every project pairs clean engineering structure with intentional motion craft.',
+    'Computer Science graduate (7.9 CGPA) and Web Developer specializing in modern React/TypeScript web applications, RESTful API integration, and AI-assisted development workflows.',
+    'Proven ability to take products from design to live deployment—shipping 5 flagship deployed web apps spanning asset tracking, brand storefronts, media discovery, e-commerce, and healthcare operations using clean UI design, component state management, and rapid AI-assisted iteration.',
   ],
   skillGroups: [
     {
-      category: 'AI & Modern Dev Workflows',
-      items: [
-        'LLM API Integration (Gemini / OpenAI APIs)',
-        'Prompt Engineering',
-        'Structured JSON Outputs',
-        'AI-Assisted Coding (Cursor, GitHub Copilot)',
-        'RAG Fundamentals',
-      ],
+      category: 'AI & Modern Workflows',
+      items: ['Prompt Engineering', 'AI-Assisted Development (Cursor, GitHub Copilot)'],
     },
     {
-      category: 'Frontend & Web',
+      category: 'Frontend',
       items: [
         'React.js',
         'TypeScript',
         'JavaScript (ES6+)',
         'Vite',
         'Tailwind CSS',
-        'HTML5 & CSS3',
-        'Responsive UI Architecture',
+        'HTML5',
+        'CSS3',
+        'Responsive UI',
       ],
     },
     {
-      category: 'Backend & Databases',
-      items: ['Python', 'MongoDB', 'RESTful APIs', 'IndexedDB', 'Node.js & SQL'],
+      category: 'Backend & Data',
+      items: ['Python', 'MongoDB', 'RESTful APIs', 'Asynchronous Data Fetching'],
     },
     {
-      category: 'Tools, Cloud & Security',
-      items: ['Git', 'GitHub', 'Vercel', 'CI/CD Basics', 'Postman', 'Web App Security Fundamentals'],
+      category: 'Tools & Deployment',
+      items: ['Git', 'GitHub', 'Vercel', 'Postman'],
     },
   ],
   experience: [
     {
       role: 'Freelance Web Developer',
-      company: 'Independent Studio',
+      company: 'Remote',
       period: '2023 – Present',
-      mode: 'Remote',
+      mode: 'End-to-End Delivery',
       points: [
-        'Architected, developed, and deployed responsive React, TypeScript, and Tailwind CSS applications focused on clean UI systems and performance.',
-        'Adopted AI-augmented workflows (Cursor, GitHub Copilot, structured prompt engineering) to accelerate prototyping, refactoring, and edge-case testing.',
-        'Managed end-to-end delivery including API integration, cross-browser responsiveness, and production Vercel deployments.',
-      ],
-    },
-    {
-      role: 'Web Development Intern',
-      company: 'Smartknower',
-      period: 'Internship',
-      mode: 'Remote',
-      points: [
-        'Built full-stack web modules using modern JavaScript, React, and database-backed workflows following structured project sprints.',
-        'Collaborated on frontend component design, form validation, and bug resolution across responsive layouts.',
+        'Designed, built, and deployed web applications end-to-end using React, TypeScript, and Tailwind CSS, focusing on clean UI design and responsive layouts.',
+        'Used AI-assisted workflows (Cursor, GitHub Copilot, and prompt engineering) to speed up prototyping, refactoring, and debugging.',
+        'Handled the full delivery lifecycle—translating requirements into interactive components, integrating REST APIs, testing across screen sizes, and managing deployments on Vercel.',
       ],
     },
   ],
@@ -121,7 +106,11 @@ export const PORTFOLIO_PROFILE: PortfolioProfile = {
       handle: '@nagarjuna_shiva_',
       href: 'https://www.instagram.com/nagarjuna_shiva_?igsh=YWRrcXQweDBhcmhw',
     },
-    { label: 'Portfolio', handle: 'restart-woad.vercel.app', href: 'https://restart-woad.vercel.app' },
+    {
+      label: 'Portfolio',
+      handle: 'personalportfolio-smoky-kappa.vercel.app',
+      href: 'https://personalportfolio-smoky-kappa.vercel.app',
+    },
   ],
 };
 
@@ -130,7 +119,7 @@ export const BRAIN_HUBS: BrainHubMeta[] = [
     id: 'projects',
     code: '11 BUILDS · SET I',
     title: 'Flagship Products',
-    subtitle: 'Keeper, Tala Cacao, CiNE, VLTG, HMS & Kovil',
+    subtitle: 'Keeper, Tala Cacao, Cine, E-Commerce Demo, HMS & Kovil',
     accent: 'cyan',
     anchorX: -250,
     anchorY: -145,
@@ -187,22 +176,23 @@ export const PORTFOLIO_PROJECTS: ProjectItem[] = [
   {
     id: 'proj-keeper',
     hub: 'projects',
-    title: 'Keeper Vault',
-    subtitle: 'Personal Purchase & Warranty Manager',
+    title: 'Keeper',
+    subtitle: 'Warranty, Subscription & Expense Tracker',
     year: '2026',
-    role: 'Product Designer & Frontend Engineer',
+    role: 'Web Developer',
     durationOrStack: 'React · TypeScript · Tailwind CSS',
-    tagline: 'Centralized dashboard tracking purchases, active warranties, return deadlines, wallet cards, and upcoming reminders.',
+    tagline:
+      'Built a centralized personal finance and asset dashboard to track purchases, active warranties, recurring subscriptions, and monthly expenses with structured filtering and renewal timeline tracking.',
     summary:
-      'Built Keeper Vault OS to organize receipts, warranties, subscriptions, return eligibility windows, and interactive monthly warranty timelines under a refined dark command interface.',
+      'Built a centralized personal finance and asset dashboard to track purchases, active warranties, recurring subscriptions, and monthly expenses with structured filtering and renewal timeline tracking.',
     challenge:
       'Replacing scattered invoice PDFs and forgotten return windows with an instant search/timeline view and structured category telemetry.',
     execution:
-      'Engineered sidebar view routing (Purchases, Subscriptions, Wallet & Cards, Receipts, Analytics), quick-search palette shortcuts, and calendar-driven expiry timelines deployed on Vercel.',
+      'Engineered sidebar view routing (Purchases, Subscriptions, Wallet & Cards, Receipts, Analytics), structured filtering, and calendar-driven renewal timeline tracking deployed on Vercel.',
     techStack: ['React', 'TypeScript', 'Tailwind CSS', 'Vercel'],
-    deliverables: ['Warranty Timeline', 'Receipt Vault UI', 'Reminder Engine'],
+    deliverables: ['Warranty Timeline', 'Expense & Subscription UI', 'Structured Filtering'],
     metrics: [
-      { label: 'Category', value: 'Product Suite' },
+      { label: 'Category', value: 'Finance & Assets' },
       { label: 'Stack', value: 'React + TS' },
       { label: 'Deployment', value: 'Vercel Live' },
     ],
@@ -218,22 +208,23 @@ export const PORTFOLIO_PROJECTS: ProjectItem[] = [
     id: 'proj-tala-cacao',
     hub: 'projects',
     title: 'Tala Cacao',
-    subtitle: 'Single-Origin Bean-to-Bar Storefront',
+    subtitle: 'Artisanal Brand & Storefront',
     year: '2026',
-    role: 'Creative Frontend Developer',
-    durationOrStack: 'React · Craft Editorial UI · Animation',
-    tagline: 'Bespoke artisanal luxury commerce storytelling wild-fermented Idukki 72% single-origin cacao.',
+    role: 'Web Developer',
+    durationOrStack: 'React · TypeScript · Tailwind CSS',
+    tagline:
+      'Engineered a responsive brand storefront combining modern typography, visual product storytelling, and smooth interactive navigation optimized for desktop and mobile browsing.',
     summary:
-      'Designed an editorial craft commerce experience combining sculptural 3D bar illustration, origin storytelling, tasting flight navigation, and tactile cart interactions.',
+      'Engineered a responsive brand storefront combining modern typography, visual product storytelling, and smooth interactive navigation optimized for desktop and mobile browsing.',
     challenge:
-      'Giving an artisanal CPG brand physical print-magazine warmth and silky motion without heavy page bloat.',
+      'Giving an artisanal single-origin CPG brand visual storytelling warmth and silky motion without heavy page bloat across viewports.',
     execution:
-      'Built custom warm cream paper typography tokens, interactive tasting sections, and streamlined checkout state transitions.',
-    techStack: ['React', 'TypeScript', 'Editorial Motion', 'Vercel'],
-    deliverables: ['Brand Flagship UI', 'Tasting Flight', 'Cart Drawer'],
+      'Built modern responsive typography tokens, visual product storytelling sections, and smooth desktop/mobile interactive navigation.',
+    techStack: ['React', 'TypeScript', 'Tailwind CSS', 'Vercel'],
+    deliverables: ['Brand Storefront UI', 'Product Storytelling', 'Responsive Navigation'],
     metrics: [
       { label: 'Origin', value: '72% Idukki' },
-      { label: 'Domain', value: 'Specialty D2C' },
+      { label: 'Domain', value: 'Brand Storefront' },
       { label: 'Deployment', value: 'Vercel Live' },
     ],
     imageUrl: '/projects/tala_cacao.png',
@@ -247,23 +238,24 @@ export const PORTFOLIO_PROJECTS: ProjectItem[] = [
   {
     id: 'proj-cine',
     hub: 'projects',
-    title: 'CiNE..',
-    subtitle: 'Discover · Explore · Watchlist Platform',
+    title: 'Cine',
+    subtitle: 'Movie Discovery Platform',
     year: '2026',
-    role: 'Frontend Developer',
-    durationOrStack: 'React · TMDB API · Search & Watchlist',
-    tagline: 'Streaming-grade film & series discovery hub featuring live spotlight heroes, search, trending carousels, and personal watchlists.',
+    role: 'Web Developer',
+    durationOrStack: 'React · JavaScript · REST API',
+    tagline:
+      'Developed a real-time media discovery web app featuring dynamic search, genre filtering, optimized asynchronous API fetching, and detailed metadata views.',
     summary:
-      'Engineered a dark cinema platform integrating live TMDB discovery feeds, trending release spotlights, global instant search across titles/cast, and persistent watchlists.',
+      'Developed a real-time media discovery web app featuring dynamic search, genre filtering, optimized asynchronous API fetching, and detailed metadata views.',
     challenge:
-      'Keeping rich backdrop photography, multi-carousel discovery lanes, and debounced search queries crisp across viewports.',
+      'Keeping rich backdrop imagery, dynamic search queries, and genre filtering responsive under rapid user input.',
     execution:
-      'Built modular media carousels, keyboard-friendly search bar routing, rating badges, and trailer inspection flows.',
-    techStack: ['React', 'JavaScript (ES6+)', 'TMDB REST API', 'Vercel'],
-    deliverables: ['Trending Hero', 'Explore Filters', 'Watchlist Sync'],
+      'Implemented optimized asynchronous REST API fetching, dynamic search/genre filtering, and detailed metadata views.',
+    techStack: ['React', 'JavaScript', 'REST API', 'Vercel'],
+    deliverables: ['Dynamic Search', 'Genre Filtering', 'Detailed Metadata Views'],
     metrics: [
-      { label: 'API Feed', value: 'TMDB Live' },
-      { label: 'Domain', value: 'Media & Film' },
+      { label: 'API Feed', value: 'REST API Live' },
+      { label: 'Domain', value: 'Media Discovery' },
       { label: 'Deployment', value: 'Vercel Live' },
     ],
     imageUrl: '/projects/cine_cinema.png',
@@ -277,23 +269,24 @@ export const PORTFOLIO_PROJECTS: ProjectItem[] = [
   {
     id: 'proj-vltg',
     hub: 'projects',
-    title: 'VLTG Fashion',
-    subtitle: 'Luxury Streetwear & Lookbook Store',
+    title: 'E-Commerce Demo Platform',
+    subtitle: 'End-to-End Shopping & Checkout UI',
     year: '2026',
-    role: 'UI & Motion Developer',
-    durationOrStack: 'React · Editorial Commerce · GSAP',
-    tagline: 'Minimalist avant-garde fashion storefront featuring SS26 lookbook archives, kinetic preloader, and shopping bag flows.',
+    role: 'Web Developer',
+    durationOrStack: 'React · JavaScript · Tailwind CSS',
+    tagline:
+      'Implemented an end-to-end shopping workflow with product catalog browsing, category filtering, interactive cart state management, and responsive checkout UI.',
     summary:
-      'Created VLTG, an editorial streetwear storefront driven by monochrome luxury typography, kinetic loading curtains, category pill filters, and interactive garment browsing.',
+      'Implemented an end-to-end shopping workflow with product catalog browsing, category filtering, interactive cart state management, and responsive checkout UI.',
     challenge:
-      'Balancing stark high-fashion whitespace and animated silhouette transitions with effortless cart/bag interactions.',
+      'Synchronizing category filtering with live cart mutations and multi-step checkout transitions cleanly on mobile and desktop.',
     execution:
-      'Implemented progressive percentage curtain preloading, collection filtering (SS26, New Arrivals, Limited Edition), lookbook sections, and instant bag drawer state.',
-    techStack: ['React', 'GSAP Motion', 'TypeScript', 'Vercel'],
-    deliverables: ['SS26 Lookbook', 'Kinetic Curtain', 'Bag & Store Flow'],
+      'Built structured product catalog browsing, category filters, interactive cart state management, and a responsive checkout UI deployed on Vercel.',
+    techStack: ['React', 'JavaScript', 'Tailwind CSS', 'Vercel'],
+    deliverables: ['Product Catalog UI', 'Cart State Management', 'Responsive Checkout'],
     metrics: [
-      { label: 'Collection', value: 'SS26 Drop' },
-      { label: 'Domain', value: 'Luxury Retail' },
+      { label: 'Workflow', value: 'Full Checkout' },
+      { label: 'Domain', value: 'E-Commerce' },
       { label: 'Deployment', value: 'Vercel Live' },
     ],
     imageUrl: '/projects/ecommerce_demo.png',
@@ -307,22 +300,23 @@ export const PORTFOLIO_PROJECTS: ProjectItem[] = [
   {
     id: 'proj-hms',
     hub: 'projects',
-    title: 'HMS-Demo',
-    subtitle: 'Multispeciality Hospital & Institute',
+    title: 'Hospital Management System (HMS)',
+    subtitle: 'Healthcare Operations Interface',
     year: '2026',
-    role: 'Lead Web Developer',
-    durationOrStack: 'React · Healthcare Portal · Motion UI',
-    tagline: 'Comprehensive medical institute platform highlighting 9 centres of excellence, specialist booking, kids zone & patient stories.',
+    role: 'Web Developer',
+    durationOrStack: 'React · JavaScript · Web App',
+    tagline:
+      'Created a structured healthcare operations interface for managing patient records, appointment scheduling, and administrative dashboard workflows.',
     summary:
-      'Built an accessible multispeciality healthcare institute portal combining clinical trust typography, ECG entrance motion, specialist directory routes, and 24/7 visit booking.',
+      'Created a structured healthcare operations interface for managing patient records, appointment scheduling, and administrative dashboard workflows.',
     challenge:
-      'Organizing complex institutional information (specialities, doctors, health checks, FAQs, emergency hotlines) into calm, navigable journeys.',
+      'Organizing patient records, appointment scheduling, and administrative dashboard workflows into calm, scannable views.',
     execution:
-      'Paired high-contrast editorial serif headings with structured appointment CTAs, specialty sections, and animated metric highlights.',
-    techStack: ['React', 'TypeScript', 'Healthcare UI', 'Vercel'],
-    deliverables: ['Institute Portal', 'Doctor & Care Routes', 'Visit Booking'],
+      'Built structured healthcare interface modules covering patient records, appointment scheduling, and admin workflows deployed on Vercel.',
+    techStack: ['React', 'JavaScript', 'Web App', 'Vercel'],
+    deliverables: ['Patient Records UI', 'Appointment Scheduling', 'Admin Dashboard'],
     metrics: [
-      { label: 'Scale', value: '9 Centres' },
+      { label: 'Modules', value: 'Records & Schedule' },
       { label: 'Domain', value: 'Healthcare' },
       { label: 'Deployment', value: 'Vercel Live' },
     ],

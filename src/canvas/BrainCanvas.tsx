@@ -170,8 +170,8 @@ export function BrainCanvas({
         const aboutCards: ScatterCardItem[] = [
           {
             id: 'about-skills',
-            title: 'Staggered Skills Matrix',
-            subtitle: 'HTML · CSS · JS · React · Node · Python · MongoDB',
+            title: 'Technical Skills Stack',
+            subtitle: 'Prompt Eng · React · TypeScript · Python · MongoDB',
             badge: 'CORE TECH',
             accent: 'cyan',
             visualId: 'skills-matrix',
@@ -180,7 +180,7 @@ export function BrainCanvas({
           {
             id: 'about-freelance',
             title: 'Freelance Web Developer',
-            subtitle: '2023 – Present · React, TypeScript & Vercel',
+            subtitle: '2023 – Present · Remote · React, TypeScript & Vercel',
             badge: 'EXPERIENCE',
             accent: 'vermilion',
             visualId: 'freelance-deploy',
@@ -189,7 +189,7 @@ export function BrainCanvas({
           {
             id: 'about-edu',
             title: 'B.E. CSE · 7.9 CGPA',
-            subtitle: 'PSNA College · Smartknower Intern',
+            subtitle: 'PSNA College (2019–2023) · Udemy & SSI Certified',
             badge: 'EDUCATION',
             accent: 'cyan',
             visualId: 'education-degree',
@@ -197,9 +197,9 @@ export function BrainCanvas({
           },
           {
             id: 'about-quote',
-            title: 'Code Is Like Humor',
-            subtitle: PORTFOLIO_PROFILE.quote.author,
-            badge: 'PRINCIPLES',
+            title: 'Web Developer Resume',
+            subtitle: 'Summary, Projects, Education & Certifications',
+            badge: 'RESUME PDF',
             accent: 'vermilion',
             visualId: 'quote-code',
             onActivate: () => onOpenArsenal('about'),

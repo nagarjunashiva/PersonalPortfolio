@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PORTFOLIO_PROFILE } from '../data/portfolio';
+import { PORTFOLIO_PROFILE, PORTFOLIO_PROJECTS } from '../data/portfolio';
 import {
   IconCheck,
   IconClose,
@@ -131,7 +131,7 @@ export function ArsenalDrawer({
               className="hud-link"
               aria-pressed={activeTab === 'about'}
             >
-              Origin & Skills
+              Resume &amp; About
             </button>
             <button
               type="button"
@@ -162,10 +162,10 @@ export function ArsenalDrawer({
 
         {activeTab === 'about' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-            {/* Bio Header */}
+            {/* Header & Professional Summary */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--accent-vermilion)', fontWeight: 700 }}>
-                {PORTFOLIO_PROFILE.birthDate} · {PORTFOLIO_PROFILE.location} · OPEN TO WORK
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--accent-vermilion)', fontWeight: 700 }}>
+                {PORTFOLIO_PROFILE.role.toUpperCase()} · {PORTFOLIO_PROFILE.location.toUpperCase()}
               </div>
               <h2
                 style={{
@@ -176,14 +176,14 @@ export function ArsenalDrawer({
                   maxWidth: '34ch',
                 }}
               >
-                Crafting at the intersection of design & engineering
+                Professional Summary
               </h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginTop: '4px' }}>
                 {PORTFOLIO_PROFILE.bio.map((para) => (
                   <p
                     key={para}
                     style={{
-                      fontSize: '0.98rem',
+                      fontSize: '0.96rem',
                       lineHeight: 1.62,
                       color: 'var(--ink-body)',
                       maxWidth: '62ch',
@@ -195,7 +195,62 @@ export function ArsenalDrawer({
               </div>
             </div>
 
-            {/* Philosophy & What I Do (from restart-woad.vercel.app) */}
+            {/* Key Deployed Projects (From Resume) */}
+            <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
+                KEY DEPLOYED PROJECTS (RESUME HIGHLIGHTS)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
+                {PORTFOLIO_PROJECTS.slice(0, 5).map((proj) => {
+                  const href = proj.links[0]?.href ?? '#';
+                  const shortUrl = href.replace(/^https?:\/\//, '').replace(/\/$/, '');
+                  return (
+                    <a
+                      key={proj.id}
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => foley.playMechanicalClick()}
+                      className="comic-panel"
+                      style={{
+                        padding: '14px 16px',
+                        backgroundColor: 'var(--bg-paper)',
+                        borderColor: 'var(--panel-stroke)',
+                        textDecoration: 'none',
+                        color: 'var(--ink)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+                        <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.02rem' }}>
+                          {proj.title}
+                        </strong>
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '0.68rem',
+                            color: 'var(--accent-cyan)',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {shortUrl} ↗
+                        </span>
+                      </div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+                        {proj.subtitle} · {proj.durationOrStack}
+                      </div>
+                      <p style={{ fontSize: '0.84rem', lineHeight: 1.5, color: 'var(--ink-body)' }}>
+                        {proj.summary}
+                      </p>
+                    </a>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Philosophy & What I Do */}
             <div
               style={{
                 padding: '16px 18px',

@@ -1255,7 +1255,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
               maxWidth: '40ch',
             }}
           >
-            Software & creative web engineer (B.E. CSE) crafting fast React, TypeScript & AI-augmented interfaces alongside 24fps motion cuts.
+            Computer Science graduate (7.9 CGPA) and Web Developer crafting modern React/TypeScript web apps, RESTful APIs &amp; AI-assisted workflows.
           </p>
 
           <div
