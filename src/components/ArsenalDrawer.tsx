@@ -87,7 +87,6 @@ export function ArsenalDrawer({
           backgroundColor: 'var(--bg-void)',
           display: 'flex',
           flexDirection: 'column',
-          transition: 'max-width 280ms var(--ease-out)',
         }}
       >
         <AnimatedRays opacity={0.32} />
@@ -100,7 +99,7 @@ export function ArsenalDrawer({
             overflowY: 'auto',
             overscrollBehavior: 'contain',
             padding:
-              '0 max(26px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) 26px',
+              '0 max(18px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left))',
             display: 'flex',
             flexDirection: 'column',
             gap: '22px',

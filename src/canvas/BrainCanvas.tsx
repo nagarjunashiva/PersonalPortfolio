@@ -238,7 +238,7 @@ export function BrainCanvas({
           subtitle: 'Nagarjuna Shiva A',
           badge: 'NETWORK',
           accent: 'vermilion',
-          visualId: 'contact-social',
+          visualId: 'contact-linkedin',
           onActivate: () =>
             window.open('https://www.linkedin.com/in/nagarjuna-shiva-a-34b35a217/', '_blank', 'noreferrer'),
         },
@@ -248,7 +248,7 @@ export function BrainCanvas({
           subtitle: 'Motion reel · Madurai · Visuals',
           badge: 'SOCIAL',
           accent: 'cyan',
-          visualId: 'contact-social',
+          visualId: 'contact-instagram',
           onActivate: () =>
             window.open('https://www.instagram.com/nagarjuna_shiva_?igsh=YWRrcXQweDBhcmhw', '_blank', 'noreferrer'),
         },

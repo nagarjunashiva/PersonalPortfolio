@@ -532,6 +532,8 @@ function StudioWorld({
   useEffect(() => {
     diveTweenRef.current?.kill();
 
+    let safetyTimer: number | null = null;
+
     if (diving) {
       foley.playZoomWhoosh(false);
       if (reducedMotion) {
@@ -539,12 +541,21 @@ function StudioWorld({
         onDiveComplete();
         return;
       }
-      const tl = gsap.timeline({ onComplete: onDiveComplete });
+      let completed = false;
+      const finishDive = () => {
+        if (completed) return;
+        completed = true;
+        if (safetyTimer !== null) window.clearTimeout(safetyTimer);
+        onDiveComplete();
+      };
+      const tl = gsap.timeline({ onComplete: finishDive });
       tl.to(cameraProxyRef.current, {
         ...SKULL_CAMERA,
         duration: 0.85,
         ease: 'power4.inOut',
       });
+      // Guarantee crisp completion even if WebGL runs under low-FPS / software rasterization
+      safetyTimer = window.setTimeout(finishDive, 1200);
       diveTweenRef.current = tl;
     } else {
       const tl = gsap.timeline();
@@ -558,6 +569,7 @@ function StudioWorld({
 
     return () => {
       diveTweenRef.current?.kill();
+      if (safetyTimer !== null) window.clearTimeout(safetyTimer);
     };
   }, [diving, reducedMotion, onDiveComplete]);
 
@@ -795,7 +807,7 @@ function StudioWorld({
             handleHover({
               target: 'monitor',
               label: '[ WORK ARCHIVE ]',
-              hint: 'OPEN 5 LIVE BUILDS',
+              hint: 'OPEN 11 LIVE BUILDS',
               screenX: e.clientX,
               screenY: e.clientY,
             });
@@ -1192,7 +1204,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
 
       {/* Centered Scroll-Down Studio Cue Popup */}
       {!paused && !diving && scrollCueVisible && (
-        <div
+          <div
           onClick={() => setScrollCueVisible(false)}
           style={{
             position: 'fixed',
@@ -1202,8 +1214,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
             alignItems: 'center',
             justifyContent: 'center',
             padding: '20px',
-            backgroundColor: 'rgba(7, 8, 11, 0.46)',
-            backdropFilter: 'blur(3px)',
+            backgroundColor: 'rgba(7, 8, 11, 0.72)',
           }}
         >
           <div

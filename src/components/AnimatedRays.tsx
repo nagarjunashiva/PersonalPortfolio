@@ -11,7 +11,8 @@ export interface AnimatedRaysProps {
 
 /**
  * Ambient diagonal light-rays backdrop inspired by VengeanceUI's AnimatedRays,
- * tuned to Obsidian (2 AM) and Daylight Atelier palettes without external CSS deps.
+ * tuned for Obsidian (2 AM) and Daylight Atelier palettes using pure GPU
+ * transform-only compositing (zero per-frame blur or background-position repaints).
  */
 export function AnimatedRays({
   className = '',
@@ -45,25 +46,11 @@ export function AnimatedRays({
     return () => observer.disconnect();
   }, [theme]);
 
-  const stripeColor = isDark ? '#000000' : '#ffffff';
-  const stripes = `repeating-linear-gradient(
-    100deg,
-    ${stripeColor} 0%,
-    ${stripeColor} 7%,
-    transparent 10%,
-    transparent 12%,
-    ${stripeColor} 16%
-  )`;
-  const rainbow = `repeating-linear-gradient(
-    100deg,
-    #60a5fa 10%,
-    #e879f9 15%,
-    #60a5fa 20%,
-    #5eead4 25%,
-    #60a5fa 30%
-  )`;
+  const layerOpacity = opacity ?? (isDark ? 0.44 : 0.3);
 
-  const layerOpacity = opacity ?? (isDark ? 0.48 : 0.36);
+  const raysGradient = isDark
+    ? 'repeating-linear-gradient(108deg, rgba(96, 165, 250, 0.22) 0%, rgba(232, 121, 249, 0.16) 9%, rgba(11, 12, 16, 0) 16%, rgba(94, 234, 212, 0.2) 24%, rgba(255, 59, 29, 0.11) 31%, rgba(11, 12, 16, 0) 38%)'
+    : 'repeating-linear-gradient(108deg, rgba(27, 92, 255, 0.16) 0%, rgba(224, 47, 20, 0.11) 11%, rgba(243, 240, 232, 0) 20%, rgba(27, 92, 255, 0.13) 29%, rgba(243, 240, 232, 0) 38%)';
 
   return (
     <div
@@ -73,33 +60,33 @@ export function AnimatedRays({
         position: 'absolute',
         inset: 0,
         overflow: 'hidden',
+        contain: 'strict',
         pointerEvents: 'none',
         zIndex: 0,
       }}
     >
+      {/* Pure transform-animated compositor sheet fading toward bottom-left */}
       <div
         style={{
           position: 'absolute',
-          inset: '-10px',
-          backgroundImage: `${stripes}, ${rainbow}`,
-          backgroundSize: '300%, 200%',
-          backgroundPosition: '50% 50%, 50% 50%',
-          filter: isDark
-            ? `blur(10px) opacity(${Math.round(layerOpacity * 100)}%) saturate(185%)`
-            : `blur(10px) opacity(${Math.round(layerOpacity * 100)}%) invert(100%)`,
-          maskImage: 'radial-gradient(ellipse at 100% 0%, black 40%, transparent 72%)',
-          WebkitMaskImage: 'radial-gradient(ellipse at 100% 0%, black 40%, transparent 72%)',
-          willChange: 'transform',
+          inset: 0,
+          opacity: layerOpacity,
+          maskImage: 'radial-gradient(ellipse at 85% 8%, black 28%, transparent 74%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at 85% 8%, black 28%, transparent 74%)',
+          pointerEvents: 'none',
         }}
       >
         <div
           className="animate-aurora-bg"
           style={{
             position: 'absolute',
-            inset: 0,
-            backgroundImage: `${stripes}, ${rainbow}`,
-            backgroundSize: '200%, 100%',
-            mixBlendMode: 'difference',
+            top: '-18%',
+            left: '-22%',
+            width: '150%',
+            height: '136%',
+            backgroundImage: raysGradient,
+            willChange: 'transform',
+            transform: 'translate3d(0, 0, 0)',
           }}
         />
       </div>

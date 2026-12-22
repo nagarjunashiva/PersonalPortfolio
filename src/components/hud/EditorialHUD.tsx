@@ -227,7 +227,7 @@ export function EditorialHUD({
                 type="button"
                 onClick={() => onNavigateHub('projects')}
                 className="hud-link"
-                style={isMobile ? { fontSize: '0.78rem', padding: '2px 4px', minHeight: '32px' } : undefined}
+                style={isMobile ? { fontSize: '0.78rem', padding: '4px 6px', minHeight: '40px' } : undefined}
                 aria-pressed={activeView === 'brain' && activeHub === 'projects'}
               >
                 Projects
@@ -237,7 +237,7 @@ export function EditorialHUD({
                 type="button"
                 onClick={() => onNavigateHub('philosophy')}
                 className="hud-link"
-                style={isMobile ? { fontSize: '0.78rem', padding: '2px 4px', minHeight: '32px' } : undefined}
+                style={isMobile ? { fontSize: '0.78rem', padding: '4px 6px', minHeight: '40px' } : undefined}
                 aria-pressed={activeView === 'brain' && activeHub === 'philosophy'}
               >
                 Philosophy
@@ -247,7 +247,7 @@ export function EditorialHUD({
                 type="button"
                 onClick={onOpenSkills}
                 className="hud-link"
-                style={isMobile ? { fontSize: '0.78rem', padding: '2px 4px', minHeight: '32px' } : undefined}
+                style={isMobile ? { fontSize: '0.78rem', padding: '4px 6px', minHeight: '40px' } : undefined}
                 aria-pressed={activeView === 'skills'}
               >
                 Skills
@@ -257,7 +257,7 @@ export function EditorialHUD({
                 type="button"
                 onClick={() => onOpenArsenal('about')}
                 className="hud-link"
-                style={isMobile ? { fontSize: '0.78rem', padding: '2px 4px', minHeight: '32px' } : undefined}
+                style={isMobile ? { fontSize: '0.78rem', padding: '4px 6px', minHeight: '40px' } : undefined}
               >
                 About
               </button>
@@ -266,7 +266,7 @@ export function EditorialHUD({
                 type="button"
                 onClick={() => onOpenArsenal('contact')}
                 className="hud-link"
-                style={isMobile ? { fontSize: '0.78rem', padding: '2px 4px', minHeight: '32px' } : undefined}
+                style={isMobile ? { fontSize: '0.78rem', padding: '4px 6px', minHeight: '40px' } : undefined}
               >
                 Contact
               </button>

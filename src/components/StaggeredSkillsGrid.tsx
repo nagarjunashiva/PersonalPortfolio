@@ -91,6 +91,7 @@ export function StaggeredSkillsGrid({
   const textRef = useRef<HTMLDivElement | null>(null);
   const gridFullRef = useRef<HTMLDivElement | null>(null);
   const [activeBento, setActiveBento] = useState<number>(0);
+  const [activeTileIdx, setActiveTileIdx] = useState<number | null>(null);
 
   useGSAP(
     () => {
@@ -327,10 +328,22 @@ export function StaggeredSkillsGrid({
             <div
               key={`tile-${entry.slotIdx}`}
               data-col={entry.slotIdx % 7}
+              data-open={activeTileIdx === entry.slotIdx ? 'true' : 'false'}
+              role="button"
               tabIndex={0}
-              role="note"
+              aria-pressed={activeTileIdx === entry.slotIdx}
               aria-label={`${spec.name} — ${spec.pillar}: ${spec.detail}`}
               className="staggered-item staggered-skill-tile"
+              onClick={() => {
+                foley.playMechanicalClick();
+                setActiveTileIdx((prev) => (prev === entry.slotIdx ? null : entry.slotIdx));
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setActiveTileIdx((prev) => (prev === entry.slotIdx ? null : entry.slotIdx));
+                }
+              }}
             >
               <span style={{ color: accentVar }}>{renderTileIcon(spec.iconKind)}</span>
               <span

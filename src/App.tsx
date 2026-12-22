@@ -36,7 +36,7 @@ const INITIAL_TELEMETRY: DebugTelemetry = {
 
 export default function App() {
   const reducedMotion = useReducedMotion();
-  const isMobile = useViewportBreakpoint(767);
+  const isMobile = useViewportBreakpoint(899);
   const {
     theme,
     toggleTheme,
@@ -100,7 +100,12 @@ export default function App() {
       setArsenalTab(null);
       setActiveHub(hub);
       if (isMobile) {
-        if (hub === 'about' || hub === 'contact') {
+        if (hub === 'skills') {
+          document.getElementById('mobile-skills')?.scrollIntoView({
+            behavior: reducedMotion ? 'auto' : 'smooth',
+            block: 'start',
+          });
+        } else if (hub === 'about' || hub === 'contact') {
           setArsenalTab(hub);
         } else {
           setMobileDeckRequest((prev) => ({ hub, seq: (prev?.seq ?? 0) + 1 }));
@@ -112,7 +117,7 @@ export default function App() {
       setHubSeq((s) => s + 1);
       setActiveView('brain');
     },
-    [isMobile]
+    [isMobile, reducedMotion]
   );
 
   const handleOpenSkills = useCallback(() => {
@@ -254,7 +259,6 @@ export default function App() {
       {isMobile && activeView !== 'cold-open' && (
         <MobileWebtoon
           theme={theme}
-          coffeeCount={coffeeCount}
           reducedMotion={reducedMotion}
           deckHubRequest={mobileDeckRequest}
           onIncrementCoffee={incrementCoffee}

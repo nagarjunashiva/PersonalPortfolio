@@ -385,14 +385,29 @@ html[data-debug='true'] [data-blueprint]::after {
   justify-content: center;
   padding: 10px 8px;
   cursor: pointer;
-  transition: transform 220ms var(--ease-out), border-color 180ms var(--ease-out), background-color 200ms var(--ease-out);
+  transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 
-.staggered-skill-tile:hover,
+.staggered-skill-tile:active {
+  transform: scale(0.98);
+}
+
 .staggered-skill-tile:focus-visible {
-  transform: translateY(-2px);
   border-color: var(--accent-cyan);
   background-color: var(--bg-elevated);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .staggered-skill-tile:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent-cyan);
+    background-color: var(--bg-elevated);
+  }
+
+  .staggered-skill-tile:hover .staggered-skill-tile-hover {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 .staggered-skill-tile-hover {
@@ -408,14 +423,14 @@ html[data-debug='true'] [data-blueprint]::after {
   text-align: center;
   gap: 4px;
   opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+  transform: translate3d(0, 8px, 0);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
 }
 
-.staggered-skill-tile:hover .staggered-skill-tile-hover,
-.staggered-skill-tile:focus-visible .staggered-skill-tile-hover {
+.staggered-skill-tile:focus-visible .staggered-skill-tile-hover,
+.staggered-skill-tile[data-open='true'] .staggered-skill-tile-hover {
   opacity: 1;
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0);
 }
 
 .staggered-bento-group {
@@ -435,7 +450,11 @@ html[data-debug='true'] [data-blueprint]::after {
   overflow: hidden;
   cursor: pointer;
   text-align: left;
-  transition: width 650ms cubic-bezier(0.25, 1, 0.5, 1), background-color 300ms ease, border-color 220ms ease;
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.staggered-bento-slice:active {
+  transform: scale(0.99);
 }
 
 .staggered-bento-slice[data-active='true'] {
@@ -488,18 +507,19 @@ html[data-debug='true'] [data-blueprint]::after {
   }
 }
 
-/* VengeanceUI AnimatedRays aurora motion */
+/* Compositor-only transform drift (zero main-thread paint or blur recomposition) */
 @keyframes aurora-bg {
-  from {
-    background-position: 50% 50%, 50% 50%;
+  0%,
+  100% {
+    transform: translate3d(0%, 0%, 0);
   }
-  to {
-    background-position: 350% 50%, 350% 50%;
+  50% {
+    transform: translate3d(-10%, 3%, 0);
   }
 }
 
 .animate-aurora-bg {
-  animation: aurora-bg 60s linear infinite;
+  animation: aurora-bg 26s ease-in-out infinite;
 }
 
 /* VengeanceUI KineticTextLoader keyframes & typography */
@@ -629,13 +649,19 @@ html[data-debug='true'] [data-blueprint]::after {
   overflow: hidden;
   cursor: pointer;
   will-change: transform, opacity;
-  transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  transition: border-color 160ms var(--ease-out);
 }
 
-.scatter-card:hover,
 .scatter-card:focus-visible {
   border-color: var(--accent-cyan);
   z-index: 35 !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .scatter-card:hover {
+    border-color: var(--accent-cyan);
+    z-index: 35 !important;
+  }
 }
 
 .scatter-card-media {

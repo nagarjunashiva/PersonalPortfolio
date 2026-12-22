@@ -1,7 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useGSAP } from '@gsap/react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   BRAIN_HUBS,
   COFFEE_MUG_CAPTIONS,
@@ -13,8 +10,6 @@ import { IconArrowLeft, IconCheck, IconCopy, IconExternal } from '../components/
 import { foley } from '../audio/foley';
 import { AnimatedRays } from '../components/AnimatedRays';
 import { StaggeredSkillsGrid } from '../components/StaggeredSkillsGrid';
-
-gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 interface MobileWebtoonProps {
   theme: ThemeMode;
@@ -35,7 +30,6 @@ export function MobileWebtoon({
   onSelectProject,
   onOpenArsenal,
 }: MobileWebtoonProps) {
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const [deckOpen, setDeckOpen] = useState(false);
   const [activeHub, setActiveHub] = useState<HubId>('projects');
   const [copied, setCopied] = useState(false);
@@ -50,38 +44,6 @@ export function MobileWebtoon({
     setActiveHub(deckHubRequest.hub);
     setDeckOpen(true);
   }, [deckHubRequest]);
-
-  useGSAP(
-    () => {
-      if (!rootRef.current || reducedMotion) return;
-      const sections = rootRef.current.querySelectorAll('.atelier-mobile-block');
-      const mm = gsap.matchMedia();
-
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
-        sections.forEach((panel) => {
-          gsap.fromTo(
-            panel,
-            { y: 18, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.45,
-              ease: 'power3.out',
-              clearProps: 'transform,opacity',
-              scrollTrigger: {
-                trigger: panel,
-                start: 'top 92%',
-                once: true,
-              },
-            }
-          );
-        });
-      });
-
-      return () => mm.revert();
-    },
-    { scope: rootRef, dependencies: [reducedMotion] }
-  );
 
   const openDeckWithTransition = useCallback((hub: HubId) => {
     foley.playZoomWhoosh(false);
@@ -100,13 +62,12 @@ export function MobileWebtoon({
 
   return (
     <main
-      ref={rootRef}
       data-blueprint="MOBILE::ATELIER"
       style={{
         position: 'relative',
         width: '100%',
-        paddingTop: 'calc(112px + env(safe-area-inset-top))',
-        paddingBottom: 'calc(38px + env(safe-area-inset-bottom))',
+        paddingTop: 'calc(118px + env(safe-area-inset-top))',
+        paddingBottom: 'calc(40px + env(safe-area-inset-bottom))',
         paddingLeft: 'max(16px, env(safe-area-inset-left))',
         paddingRight: 'max(16px, env(safe-area-inset-right))',
         display: 'flex',
@@ -115,8 +76,8 @@ export function MobileWebtoon({
         overflowX: 'clip',
       }}
     >
-      {/* Mobile Editorial Hero (zero cartoon SVGs) */}
-      <section className="atelier-mobile-block" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* Mobile Editorial Hero (svh-safe so Safari chrome never shifts height) */}
+      <section className="atelier-mobile-block" style={{ display: 'flex', flexDirection: 'column', gap: '14px', minHeight: 'min(420px, calc(100svh - 170px))', justifyContent: 'center' }}>
         <div
           style={{
             display: 'flex',
@@ -153,7 +114,7 @@ export function MobileWebtoon({
             type="button"
             onClick={() => openDeckWithTransition('projects')}
             className="comic-btn comic-btn-accent"
-            style={{ flex: '1 1 auto' }}
+            style={{ flex: '1 1 auto', minHeight: '44px' }}
           >
             Explore Projects
           </button>
@@ -167,7 +128,7 @@ export function MobileWebtoon({
               });
             }}
             className="hud-pill"
-            style={{ minHeight: '40px', padding: '0 12px' }}
+            style={{ minHeight: '44px', padding: '0 14px' }}
           >
             Skills
           </button>
@@ -175,7 +136,7 @@ export function MobileWebtoon({
             type="button"
             onClick={handleCoffeeTap}
             className="hud-pill"
-            style={{ minHeight: '40px' }}
+            style={{ minHeight: '44px', padding: '0 12px' }}
           >
             Espresso
           </button>
@@ -183,7 +144,7 @@ export function MobileWebtoon({
             type="button"
             onClick={onToggleTheme}
             className="hud-pill"
-            style={{ minHeight: '40px' }}
+            style={{ minHeight: '44px', padding: '0 12px' }}
           >
             {isDaylight ? '2 AM' : 'Day'}
           </button>
@@ -276,6 +237,8 @@ export function MobileWebtoon({
             gap: '12px',
             overflowX: 'auto',
             scrollSnapType: 'x mandatory',
+            overscrollBehaviorX: 'contain',
+            touchAction: 'pan-x pan-y',
             paddingBottom: '6px',
             WebkitOverflowScrolling: 'touch',
           }}
@@ -300,6 +263,8 @@ export function MobileWebtoon({
                     <img
                       src={proj.imageUrl}
                       alt={`${proj.title} preview`}
+                      loading="lazy"
+                      decoding="async"
                       style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }}
                     />
                   </div>
@@ -562,6 +527,8 @@ export function MobileWebtoon({
               gap: '14px',
               overflowX: 'auto',
               scrollSnapType: 'x mandatory',
+              overscrollBehavior: 'contain',
+              touchAction: 'pan-x pan-y',
               padding: '10px 14px',
               WebkitOverflowScrolling: 'touch',
             }}
@@ -692,6 +659,8 @@ export function MobileWebtoon({
                         <img
                           src={proj.imageUrl}
                           alt={`${proj.title} preview`}
+                          loading="lazy"
+                          decoding="async"
                           style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }}
                         />
                       </div>

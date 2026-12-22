@@ -15,6 +15,8 @@ export type ScatterVisualId =
   | 'quote-code'
   | 'contact-email'
   | 'contact-github'
+  | 'contact-linkedin'
+  | 'contact-instagram'
   | 'contact-social'
   | 'contact-phone';
 
@@ -362,6 +364,24 @@ function ScatterCardVisual({ card }: { card: ScatterCardItem }) {
               );
             })
           )}
+        </g>
+      )}
+
+      {vid === 'contact-linkedin' && (
+        <g>
+          <rect x="44" y="28" width="172" height="98" rx="8" fill="var(--bg-paper)" stroke={primary} strokeWidth="1.6" />
+          <text x="130" y="76" textAnchor="middle" fill={primary} fontFamily="sans-serif" fontSize="34" fontWeight="800">in</text>
+          <text x="130" y="106" textAnchor="middle" fill="var(--ink-muted)" fontFamily="monospace" fontSize="8.5">NAGARJUNA SHIVA A · LINKEDIN</text>
+        </g>
+      )}
+
+      {vid === 'contact-instagram' && (
+        <g>
+          <rect x="44" y="28" width="172" height="98" rx="8" fill="var(--bg-paper)" stroke={secondary} strokeWidth="1.6" />
+          <rect x="108" y="42" width="44" height="44" rx="12" fill="none" stroke={secondary} strokeWidth="2.2" />
+          <circle cx="130" cy="64" r="10" fill="none" stroke={secondary} strokeWidth="2.2" />
+          <circle cx="142" cy="52" r="2.5" fill={primary} />
+          <text x="130" y="108" textAnchor="middle" fill="var(--ink-muted)" fontFamily="monospace" fontSize="8.5">@NAGARJUNA_SHIVA_</text>
         </g>
       )}
 

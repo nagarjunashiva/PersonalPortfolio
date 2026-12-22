@@ -68,9 +68,10 @@ export function useStudioPreferences() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) {
-      themeMeta.setAttribute('content', theme === '2am' ? '#0B0B0D' : '#F3EDE2');
+    const hex = theme === '2am' ? '#07080B' : '#F3F0E8';
+    const dynamicMeta = document.getElementById('dynamic-theme-color');
+    if (dynamicMeta) {
+      dynamicMeta.setAttribute('content', hex);
     }
     try {
       localStorage.setItem(THEME_STORAGE_KEY, theme);
