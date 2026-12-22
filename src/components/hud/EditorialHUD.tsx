@@ -139,7 +139,25 @@ export function EditorialHUD({
             </button>
 
             {isMobile ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0, pointerEvents: 'auto' }}>
+                {(activeView === 'brain' || activeView === 'skills') && (
+                  <button
+                    type="button"
+                    onClick={onNavigateHome}
+                    className="hud-pill"
+                    style={{
+                      minHeight: '32px',
+                      padding: '2px 8px',
+                      fontSize: '0.66rem',
+                      backgroundColor: 'var(--accent-cyan)',
+                      color: 'var(--accent-cyan-ink)',
+                      borderColor: 'var(--shadow-color)',
+                    }}
+                  >
+                    <IconArrowLeft width={12} height={12} />
+                    <span>Room</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onToggleSfx}
@@ -207,7 +225,7 @@ export function EditorialHUD({
                 flexShrink: 0,
               }}
             >
-              {(activeView === 'brain' || activeView === 'skills') && (
+              {!isMobile && (activeView === 'brain' || activeView === 'skills') && (
                 <button
                   type="button"
                   onClick={onNavigateHome}

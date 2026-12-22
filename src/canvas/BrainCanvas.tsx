@@ -13,6 +13,7 @@ import { foley } from '../audio/foley';
 
 interface BrainCanvasProps {
   theme: ThemeMode;
+  isMobile?: boolean;
   initialHub: HubId | null;
   hubSeq?: number;
   reducedMotion: boolean;
@@ -29,6 +30,7 @@ interface BrainCanvasProps {
  */
 export function BrainCanvas({
   theme,
+  isMobile = false,
   initialHub,
   hubSeq = 0,
   reducedMotion,
@@ -295,20 +297,32 @@ export function BrainCanvas({
           left: 0,
           right: 0,
           zIndex: 42,
-          padding:
-            '12px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left))',
+          padding: isMobile
+            ? '8px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left))'
+            : '12px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left))',
           display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
+          flexDirection: isMobile ? 'column' : 'row',
+          flexWrap: isMobile ? 'nowrap' : 'wrap',
+          alignItems: isMobile ? 'stretch' : 'center',
           justifyContent: 'space-between',
-          gap: '10px',
+          gap: isMobile ? '6px' : '10px',
           background:
             theme === 'daylight'
-              ? 'linear-gradient(to top, rgba(243, 240, 232, 0.92), transparent)'
-              : 'linear-gradient(to top, rgba(7, 8, 11, 0.9), transparent)',
+              ? 'linear-gradient(to top, rgba(243, 240, 232, 0.96), transparent)'
+              : 'linear-gradient(to top, rgba(7, 8, 11, 0.94), transparent)',
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: isMobile ? 'nowrap' : 'wrap',
+            overflowX: isMobile ? 'auto' : 'visible',
+            gap: '4px',
+            alignItems: 'center',
+            touchAction: isMobile ? 'pan-x' : 'auto',
+            scrollbarWidth: 'none',
+          }}
+        >
           {chapters.map((chapter, idx) => (
             <button
               key={chapter.id}
@@ -320,9 +334,10 @@ export function BrainCanvas({
               className="hud-link"
               aria-pressed={activeIndex === idx}
               style={{
-                fontSize: '0.8rem',
-                padding: '4px 9px',
+                fontSize: isMobile ? '0.74rem' : '0.8rem',
+                padding: isMobile ? '4px 8px' : '4px 9px',
                 minHeight: '32px',
+                flexShrink: 0,
               }}
             >
               {chapter.heading}
@@ -330,37 +345,42 @@ export function BrainCanvas({
           ))}
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: isMobile ? 'space-between' : 'flex-end', minWidth: 0 }}>
           <span
             style={{
               fontFamily: 'var(--font-mono)',
-              fontSize: '0.68rem',
+              fontSize: isMobile ? '0.64rem' : '0.68rem',
               color: 'var(--ink-muted)',
               marginRight: '4px',
+              whiteSpace: 'nowrap',
             }}
           >
-            {activeChapter.cards.length} cards · Scroll or click to inspect
+            {isMobile
+              ? `${activeChapter.cards.length} cards · Swipe`
+              : `${activeChapter.cards.length} cards · Scroll or click to inspect`}
           </span>
 
-          <button
-            type="button"
-            onClick={handleCopyEmail}
-            className="hud-pill"
-            style={{ fontSize: '0.7rem', padding: '0 10px', minHeight: '32px' }}
-          >
-            {copiedEmail ? <IconCheck width={12} height={12} /> : <IconCopy width={12} height={12} />}
-            <span>{copiedEmail ? 'Copied email' : 'Copy email'}</span>
-          </button>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={handleCopyEmail}
+              className="hud-pill"
+              style={{ fontSize: '0.7rem', padding: '0 10px', minHeight: '32px', whiteSpace: 'nowrap' }}
+            >
+              {copiedEmail ? <IconCheck width={12} height={12} /> : <IconCopy width={12} height={12} />}
+              <span>{copiedEmail ? 'Copied' : 'Copy email'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onExitToRoom}
-            className="comic-btn comic-btn-accent"
-            style={{ padding: '4px 12px', minHeight: '32px', fontSize: '0.72rem' }}
-          >
-            <IconArrowLeft width={13} height={13} />
-            <span>Back to room</span>
-          </button>
+            <button
+              type="button"
+              onClick={onExitToRoom}
+              className="comic-btn comic-btn-accent"
+              style={{ padding: '4px 12px', minHeight: '32px', fontSize: '0.72rem', whiteSpace: 'nowrap' }}
+            >
+              <IconArrowLeft width={13} height={13} />
+              <span>{isMobile ? 'Room' : 'Back to room'}</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>

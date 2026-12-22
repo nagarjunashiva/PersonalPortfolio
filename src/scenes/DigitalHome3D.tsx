@@ -29,6 +29,7 @@ import { foley } from '../audio/foley';
 export interface DigitalHome3DProps {
   theme: ThemeMode;
   debugMode: boolean;
+  isMobile?: boolean;
   diving: boolean;
   paused: boolean;
   reducedMotion: boolean;
@@ -64,6 +65,17 @@ const REST_CAMERA: CameraProxy = {
   ty: 1.0,
   tz: -0.14,
   fov: 37,
+};
+
+// Portrait tablet/phone camera framing showing entire desk in upper band cleanly above bottom hero
+const PORTRAIT_CAMERA: CameraProxy = {
+  px: 0.08,
+  py: 1.82,
+  pz: 5.55,
+  tx: 0.06,
+  ty: 0.50,
+  tz: -0.2,
+  fov: 50,
 };
 
 // Dive straight through the Kinetic Optical Core into BrainCanvas
@@ -180,10 +192,13 @@ function StudioWorld({
   onAvatarBubble,
 }: StudioWorldProps) {
   const isDaylight = theme === 'daylight';
-  const { camera, gl, scene, invalidate } = useThree();
+  const { camera, gl, scene, invalidate, size } = useThree();
+  const isPortrait = size.width < 900 || size.width < size.height * 1.02;
 
   const pointerNdcRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const cameraProxyRef = useRef<CameraProxy>({ ...REST_CAMERA });
+  const cameraProxyRef = useRef<CameraProxy>({
+    ...(size.width < 900 || size.width < size.height * 1.02 ? PORTRAIT_CAMERA : REST_CAMERA),
+  });
   const diveTweenRef = useRef<gsap.core.Timeline | null>(null);
   const lookTargetVec = useMemo(() => new THREE.Vector3(), []);
 
@@ -558,9 +573,10 @@ function StudioWorld({
       safetyTimer = window.setTimeout(finishDive, 1200);
       diveTweenRef.current = tl;
     } else {
+      const targetRest = isPortrait ? PORTRAIT_CAMERA : REST_CAMERA;
       const tl = gsap.timeline();
       tl.to(cameraProxyRef.current, {
-        ...REST_CAMERA,
+        ...targetRest,
         duration: reducedMotion ? 0.15 : 0.65,
         ease: 'power3.out',
       });
@@ -571,7 +587,7 @@ function StudioWorld({
       diveTweenRef.current?.kill();
       if (safetyTimer !== null) window.clearTimeout(safetyTimer);
     };
-  }, [diving, reducedMotion, onDiveComplete]);
+  }, [diving, reducedMotion, onDiveComplete, isPortrait]);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -669,7 +685,7 @@ function StudioWorld({
     }
 
     const proxy = cameraProxyRef.current;
-    const parallaxScale = diving || reducedMotion ? 0 : 1;
+    const parallaxScale = diving || reducedMotion || isPortrait ? 0 : 1;
     const targetCamX = proxy.px + pointerNdcRef.current.x * 0.11 * parallaxScale;
     const targetCamY = proxy.py + pointerNdcRef.current.y * 0.06 * parallaxScale;
 
@@ -1010,10 +1026,15 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
   const {
     paused,
     diving,
+    isMobile = false,
     onStartHeadDive,
     onOpenSkills,
     onHoverTarget: onHoverTargetProp,
   } = props;
+  const initialRestCam =
+    typeof window !== 'undefined' && (window.innerWidth < 900 || window.innerWidth < window.innerHeight * 1.02)
+      ? PORTRAIT_CAMERA
+      : REST_CAMERA;
   const [sipBubble, setSipBubble] = useState<string | null>(null);
   const [avatarBubble, setAvatarBubble] = useState<string | null>(null);
   const [hoveredTarget, setHoveredTarget] = useState(false);
@@ -1043,21 +1064,38 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
       setScrollCueVisible(false);
       return;
     }
-    const handleWheelPrompt = (e: WheelEvent) => {
-      if (e.deltaY <= 8) return;
+    const showGuideCue = () => {
       setScrollCueVisible(true);
       if (scrollCueTimerRef.current !== null) window.clearTimeout(scrollCueTimerRef.current);
       scrollCueTimerRef.current = window.setTimeout(() => {
         setScrollCueVisible(false);
       }, 5500);
     };
+    const handleWheelPrompt = (e: WheelEvent) => {
+      if (e.deltaY <= 8) return;
+      showGuideCue();
+    };
+    let touchStartY = 0;
+    const onTouchStart = (e: TouchEvent) => {
+      touchStartY = e.touches[0]?.clientY ?? 0;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      const endY = e.changedTouches[0]?.clientY ?? touchStartY;
+      if (Math.abs(touchStartY - endY) > 36) {
+        showGuideCue();
+      }
+    };
     const onKeyClose = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setScrollCueVisible(false);
     };
     window.addEventListener('wheel', handleWheelPrompt, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('keydown', onKeyClose);
     return () => {
       window.removeEventListener('wheel', handleWheelPrompt);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('keydown', onKeyClose);
     };
   }, [paused, diving]);
@@ -1087,12 +1125,12 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
       }}
     >
       <Canvas
-        shadows
-        dpr={[1, 2]}
+        shadows={!isMobile}
+        dpr={isMobile ? [1, 1.5] : [1, 2]}
         frameloop={paused ? 'demand' : 'always'}
         camera={{
-          position: [REST_CAMERA.px, REST_CAMERA.py, REST_CAMERA.pz],
-          fov: REST_CAMERA.fov,
+          position: [initialRestCam.px, initialRestCam.py, initialRestCam.pz],
+          fov: initialRestCam.fov,
           near: 0.1,
           far: 40,
         }}
@@ -1116,27 +1154,32 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
           aria-label="Hero Introduction"
           style={{
             position: 'fixed',
-            bottom: 'max(20px, env(safe-area-inset-bottom))',
-            left: 'max(18px, env(safe-area-inset-left))',
+            bottom: isMobile ? 'max(14px, env(safe-area-inset-bottom))' : 'max(20px, env(safe-area-inset-bottom))',
+            left: isMobile ? 'max(14px, env(safe-area-inset-left))' : 'max(18px, env(safe-area-inset-left))',
+            right: isMobile ? 'max(14px, env(safe-area-inset-right))' : 'auto',
             zIndex: 30,
-            maxWidth: '420px',
-            padding: '18px 24px 16px 18px',
+            maxWidth: isMobile ? '100%' : '420px',
+            padding: isMobile ? '16px 16px 12px' : '18px 24px 16px 18px',
             borderRadius: '8px',
             background:
               props.theme === 'daylight'
-                ? 'radial-gradient(ellipse at 30% 60%, rgba(243, 240, 232, 0.92) 0%, rgba(243, 240, 232, 0.72) 70%, rgba(243, 240, 232, 0) 100%)'
-                : 'radial-gradient(ellipse at 30% 60%, rgba(7, 8, 11, 0.84) 0%, rgba(7, 8, 11, 0.45) 70%, rgba(7, 8, 11, 0) 100%)',
+                ? isMobile
+                  ? 'linear-gradient(to top, rgba(243, 240, 232, 0.96) 55%, rgba(243, 240, 232, 0) 100%)'
+                  : 'radial-gradient(ellipse at 30% 60%, rgba(243, 240, 232, 0.92) 0%, rgba(243, 240, 232, 0.72) 70%, rgba(243, 240, 232, 0) 100%)'
+                : isMobile
+                  ? 'linear-gradient(to top, rgba(7, 8, 11, 0.95) 55%, rgba(7, 8, 11, 0) 100%)'
+                  : 'radial-gradient(ellipse at 30% 60%, rgba(7, 8, 11, 0.84) 0%, rgba(7, 8, 11, 0.45) 70%, rgba(7, 8, 11, 0) 100%)',
             pointerEvents: 'none',
             display: 'flex',
             flexDirection: 'column',
-            gap: '12px',
+            gap: isMobile ? '9px' : '12px',
           }}
         >
           <h1
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 800,
-              fontSize: 'clamp(2.25rem, 3.8vw, 3.25rem)',
+              fontSize: isMobile ? 'clamp(1.72rem, 7.6vw, 2.5rem)' : 'clamp(2.25rem, 3.8vw, 3.25rem)',
               lineHeight: 0.96,
               letterSpacing: '-0.035em',
               color: 'var(--ink)',
@@ -1147,8 +1190,8 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
 
           <p
             style={{
-              fontSize: '0.96rem',
-              lineHeight: 1.56,
+              fontSize: isMobile ? '0.88rem' : '0.96rem',
+              lineHeight: 1.5,
               color: 'var(--ink-body)',
               maxWidth: '40ch',
             }}
@@ -1161,7 +1204,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
               display: 'flex',
               flexWrap: 'wrap',
               gap: '10px',
-              marginTop: '4px',
+              marginTop: '2px',
               pointerEvents: 'auto',
             }}
           >
@@ -1170,6 +1213,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
               onClick={onStartHeadDive}
               aria-label="Dive into Optical Core to open Spatial Project Map"
               className="comic-btn comic-btn-accent"
+              style={isMobile ? { minHeight: '44px', flex: '1 1 auto' } : undefined}
             >
               Explore Archive
             </button>
@@ -1183,7 +1227,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
               }}
               aria-label="Open dedicated Skills section"
               className="hud-pill"
-              style={{ minHeight: '40px', padding: '0 14px' }}
+              style={{ minHeight: isMobile ? '44px' : '40px', padding: '0 16px' }}
             >
               Skills
             </button>
@@ -1192,12 +1236,14 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
           <div
             style={{
               fontFamily: 'var(--font-mono)',
-              fontSize: '0.7rem',
+              fontSize: isMobile ? '0.68rem' : '0.7rem',
               color: 'var(--ink-muted)',
-              marginTop: '2px',
+              marginTop: '1px',
             }}
           >
-            Click the optical core or monitors to inspect
+            {isMobile
+              ? 'Tap the optical core or monitors to inspect'
+              : 'Click the optical core or monitors to inspect'}
           </div>
         </section>
       )}

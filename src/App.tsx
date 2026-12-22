@@ -18,7 +18,6 @@ import { ColdOpen } from './scenes/ColdOpen';
 import { BrainCanvas } from './canvas/BrainCanvas';
 import { CaseStudyModal } from './components/CaseStudyModal';
 import { ArsenalDrawer } from './components/ArsenalDrawer';
-import { MobileWebtoon } from './scenes/MobileWebtoon';
 import { SkillsSection } from './scenes/SkillsSection';
 import { foley } from './audio/foley';
 
@@ -64,7 +63,6 @@ export default function App() {
   } | null>(null);
 
   const [arsenalTab, setArsenalTab] = useState<'about' | 'contact' | null>(null);
-  const [mobileDeckRequest, setMobileDeckRequest] = useState<{ hub: HubId | null; seq: number } | null>(null);
 
   const handleColdOpenDone = useCallback(() => {
     markColdOpenComplete();
@@ -88,37 +86,19 @@ export default function App() {
     setSelectedCase(null);
     setArsenalTab(null);
     setActiveHub(null);
-    setMobileDeckRequest((prev) => ({ hub: null, seq: (prev?.seq ?? 0) + 1 }));
     setActiveView('room');
   }, [activeView, diving]);
 
-  const handleNavigateHub = useCallback(
-    (hub: HubId) => {
-      foley.playPaperFlick();
-      setHoverInfo(null);
-      setSelectedCase(null);
-      setArsenalTab(null);
-      setActiveHub(hub);
-      if (isMobile) {
-        if (hub === 'skills') {
-          document.getElementById('mobile-skills')?.scrollIntoView({
-            behavior: reducedMotion ? 'auto' : 'smooth',
-            block: 'start',
-          });
-        } else if (hub === 'about' || hub === 'contact') {
-          setArsenalTab(hub);
-        } else {
-          setMobileDeckRequest((prev) => ({ hub, seq: (prev?.seq ?? 0) + 1 }));
-        }
-        return;
-      }
-      setDiving(false);
-      setActiveHub(hub);
-      setHubSeq((s) => s + 1);
-      setActiveView('brain');
-    },
-    [isMobile, reducedMotion]
-  );
+  const handleNavigateHub = useCallback((hub: HubId) => {
+    foley.playPaperFlick();
+    setHoverInfo(null);
+    setSelectedCase(null);
+    setArsenalTab(null);
+    setDiving(false);
+    setActiveHub(hub);
+    setHubSeq((s) => s + 1);
+    setActiveView('brain');
+  }, []);
 
   const handleOpenSkills = useCallback(() => {
     foley.playPaperFlick();
@@ -126,15 +106,8 @@ export default function App() {
     setSelectedCase(null);
     setArsenalTab(null);
     setDiving(false);
-    if (isMobile) {
-      document.getElementById('mobile-skills')?.scrollIntoView({
-        behavior: reducedMotion ? 'auto' : 'smooth',
-        block: 'start',
-      });
-      return;
-    }
     setActiveView('skills');
-  }, [isMobile, reducedMotion]);
+  }, []);
 
   const handleStartHeadDive = useCallback(() => {
     setHoverInfo(null);
@@ -182,7 +155,6 @@ export default function App() {
   }, [selectedCase, arsenalTab, diving, activeView]);
 
   const r3fPaused =
-    isMobile ||
     activeView === 'brain' ||
     activeView === 'skills' ||
     Boolean(selectedCase) ||
@@ -216,67 +188,54 @@ export default function App() {
         }}
       />
 
-      {/* Desktop R3F 3D Studio (Lazy-loaded so Cold Open + HUD hit instant First Paint) */}
-      {!isMobile && (
-        <Suspense
-          fallback={
-            <div
-              aria-hidden="true"
-              style={{
-                position: 'fixed',
-                inset: 0,
-                backgroundColor: 'var(--bg-void)',
-              }}
-            />
-          }
-        >
-          <LazyDigitalHome3D
-            theme={theme}
-            debugMode={debugMode}
-            paused={r3fPaused}
-            diving={diving}
-            reducedMotion={reducedMotion}
-            coffeeCount={coffeeCount}
-            onIncrementCoffee={incrementCoffee}
-            onToggleTheme={toggleTheme}
-            onToggleDebug={toggleDebugMode}
-            onOpenBookshelf={handleOpenSkills}
-            onOpenMonitorShowcase={(hub) => {
-              setActiveHub(hub ?? 'projects');
-              setHubSeq((s) => s + 1);
-              setActiveView('brain');
+      {/* Unified 3D Studio Home (Desktop + Tablet + 60fps Mobile Portrait Framing) */}
+      <Suspense
+        fallback={
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'var(--bg-void)',
             }}
-            onOpenSkills={handleOpenSkills}
-            onStartHeadDive={handleStartHeadDive}
-            onDiveComplete={handleDiveComplete}
-            onHoverTarget={setHoverInfo}
-            onUpdateTelemetry={setTelemetry}
           />
-        </Suspense>
-      )}
-
-      {/* Mobile Touch-First Vertical Webtoon (< 768px) */}
-      {isMobile && activeView !== 'cold-open' && (
-        <MobileWebtoon
+        }
+      >
+        <LazyDigitalHome3D
           theme={theme}
+          debugMode={debugMode}
+          isMobile={isMobile}
+          paused={r3fPaused}
+          diving={diving}
           reducedMotion={reducedMotion}
-          deckHubRequest={mobileDeckRequest}
+          coffeeCount={coffeeCount}
           onIncrementCoffee={incrementCoffee}
           onToggleTheme={toggleTheme}
-          onSelectProject={handleSelectProject}
-          onOpenArsenal={(tab) => setArsenalTab(tab)}
+          onToggleDebug={toggleDebugMode}
+          onOpenBookshelf={handleOpenSkills}
+          onOpenMonitorShowcase={(hub) => {
+            setActiveHub(hub ?? 'projects');
+            setHubSeq((s) => s + 1);
+            setActiveView('brain');
+          }}
+          onOpenSkills={handleOpenSkills}
+          onStartHeadDive={handleStartHeadDive}
+          onDiveComplete={handleDiveComplete}
+          onHoverTarget={setHoverInfo}
+          onUpdateTelemetry={setTelemetry}
         />
-      )}
+      </Suspense>
 
       {/* Act I: Minimalist Loader + 2.5s Deadpan Comic Cold Open */}
       {activeView === 'cold-open' && (
         <ColdOpen onComplete={handleColdOpenDone} reducedMotion={reducedMotion} />
       )}
 
-      {/* Act III: ImageScatter Archive over AnimatedRays */}
-      {activeView === 'brain' && !isMobile && (
+      {/* Act III: ImageScatter Archive over AnimatedRays (Responsive across Desktop & Mobile) */}
+      {activeView === 'brain' && (
         <BrainCanvas
           theme={theme}
+          isMobile={isMobile}
           initialHub={activeHub}
           hubSeq={hubSeq}
           reducedMotion={reducedMotion}
@@ -287,8 +246,8 @@ export default function App() {
         />
       )}
 
-      {/* Dedicated Outer Skills Section */}
-      {activeView === 'skills' && !isMobile && (
+      {/* Dedicated Outer Skills Section (Responsive across Desktop & Mobile) */}
+      {activeView === 'skills' && (
         <SkillsSection
           theme={theme}
           reducedMotion={reducedMotion}

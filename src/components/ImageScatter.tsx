@@ -73,7 +73,44 @@ function getOrbitPlacement(
   let cardCenterX = 0;
   let cardCenterY = 0;
 
-  if (total === 6) {
+  if (width < 768) {
+    // Portrait phone / narrow mobile constellation: crisp upper & lower card bands around open middle headline
+    if (total <= 4) {
+      const slots = [
+        { xRatio: 0.27, yRatio: 0.255 },
+        { xRatio: 0.73, yRatio: 0.255 },
+        { xRatio: 0.27, yRatio: 0.705 },
+        { xRatio: 0.73, yRatio: 0.705 },
+      ];
+      const slot = slots[index] ?? slots[0];
+      cardCenterX = width * slot.xRatio + hash * 4;
+      cardCenterY = height * slot.yRatio;
+      left = Math.max(12, Math.min(width - cardW - 12, cardCenterX - cardW * 0.5));
+      top = Math.max(102, Math.min(height - cardH - 96, cardCenterY - cardH * 0.5));
+    } else {
+      const topRow = [
+        { xRatio: 0.185, yRatio: 0.245 },
+        { xRatio: 0.50, yRatio: 0.235 },
+        { xRatio: 0.815, yRatio: 0.245 },
+      ];
+      const bottomRow =
+        total === 5
+          ? [
+              { xRatio: 0.30, yRatio: 0.705 },
+              { xRatio: 0.70, yRatio: 0.705 },
+            ]
+          : [
+              { xRatio: 0.185, yRatio: 0.705 },
+              { xRatio: 0.50, yRatio: 0.715 },
+              { xRatio: 0.815, yRatio: 0.705 },
+            ];
+      const slot = index < 3 ? topRow[index] : bottomRow[index - 3] ?? topRow[0];
+      cardCenterX = width * slot.xRatio;
+      cardCenterY = height * slot.yRatio;
+      left = Math.max(10, Math.min(width - cardW - 10, cardCenterX - cardW * 0.5));
+      top = Math.max(102, Math.min(height - cardH - 96, cardCenterY - cardH * 0.5));
+    }
+  } else if (total === 6) {
     // 6-card clean 3-left / 3-right arc leaving the central title corridor completely open down to 1280x680
     const slots = [
       { xRatio: 0.145, yRatio: 0.215 },
@@ -490,18 +527,56 @@ export function ImageScatter({
   const activeChapter = chapters[renderedIndex] ?? chapters[0];
   const exitingChapter = exitingIndex !== null ? chapters[exitingIndex] : null;
 
-  // Height-aware widescreen card aspect so live 16:9 app screenshots fit comfortably without colliding with center copy
+  // Horizontal swipe support for mobile touch screens
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    const t = e.touches[0];
+    if (!t) return;
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  }, []);
+
+  const handleTouchEnd = useCallback(
+    (e: React.TouchEvent) => {
+      if (!touchStartRef.current || chapters.length <= 1) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - touchStartRef.current.x;
+      const dy = t.clientY - touchStartRef.current.y;
+      touchStartRef.current = null;
+      if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+        foley.playPaperFlick();
+        const dir = dx < 0 ? 1 : -1;
+        onChangeChapter((activeChapterIndex + dir + chapters.length) % chapters.length);
+      }
+    },
+    [activeChapterIndex, chapters.length, onChangeChapter]
+  );
+
+  // Height-aware widescreen card aspect on desktop; crisp portrait bands on mobile (< 768px)
+  const isPortrait = dims.w < 768;
   const cardCount = activeChapter.cards.length;
   const isSixCardFlank = cardCount >= 6;
-  const isBottomCenterLayout = cardCount === 5;
+  const isBottomCenterLayout = !isPortrait && cardCount === 5;
   const cardW = Math.round(
-    isSixCardFlank
-      ? Math.max(158, Math.min(226, dims.w * 0.16, dims.h * 0.245))
-      : cardCount >= 5
-        ? Math.max(176, Math.min(256, dims.w * 0.19, dims.h * 0.31))
-        : Math.max(190, Math.min(272, dims.w * 0.2, dims.h * 0.35))
+    isPortrait
+      ? cardCount <= 4
+        ? Math.max(134, Math.min(170, (dims.w - 40) / 2))
+        : Math.max(96, Math.min(126, (dims.w - 44) / 3))
+      : isSixCardFlank
+        ? Math.max(158, Math.min(226, dims.w * 0.16, dims.h * 0.245))
+        : cardCount >= 5
+          ? Math.max(176, Math.min(256, dims.w * 0.19, dims.h * 0.31))
+          : Math.max(190, Math.min(272, dims.w * 0.2, dims.h * 0.35))
   );
-  const cardH = Math.round(isSixCardFlank ? cardW * 0.74 : cardW * 0.8);
+  const cardH = Math.round(
+    isPortrait
+      ? cardCount <= 4
+        ? cardW * 0.74
+        : cardW * 0.9
+      : isSixCardFlank
+        ? cardW * 0.74
+        : cardW * 0.8
+  );
 
   const activePlacements = useMemo(
     () =>
@@ -585,6 +660,8 @@ export function ImageScatter({
     <div
       ref={stageRef}
       onWheel={handleWheel}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
       style={{
         position: 'relative',
         width: '100%',
@@ -593,6 +670,7 @@ export function ImageScatter({
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
+        touchAction: 'pan-y',
       }}
     >
       {/* Exiting Cards Layer */}
@@ -672,7 +750,7 @@ export function ImageScatter({
                   <span
                     style={{
                       fontFamily: 'var(--font-mono)',
-                      fontSize: '0.62rem',
+                      fontSize: cardW < 130 ? '0.56rem' : '0.62rem',
                       fontWeight: 700,
                       color: card.accent === 'cyan' ? 'var(--accent-cyan)' : 'var(--accent-vermilion)',
                       whiteSpace: 'nowrap',
@@ -683,15 +761,17 @@ export function ImageScatter({
                   >
                     {card.badge}
                   </span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--ink-muted)', flexShrink: 0, whiteSpace: 'nowrap' }}>
-                    Inspect -&gt;
-                  </span>
+                  {cardW >= 135 && (
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.6rem', color: 'var(--ink-muted)', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                      Inspect -&gt;
+                    </span>
+                  )}
                 </div>
                 <span
                   style={{
                     fontFamily: 'var(--font-display)',
                     fontWeight: 800,
-                    fontSize: '0.92rem',
+                    fontSize: cardW < 130 ? '0.74rem' : '0.92rem',
                     lineHeight: 1.12,
                     color: 'var(--ink)',
                     whiteSpace: 'nowrap',

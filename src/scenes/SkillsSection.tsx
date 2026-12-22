@@ -41,7 +41,7 @@ export function SkillsSection({
           width: '100%',
           maxWidth: '1120px',
           margin: '0 auto',
-          padding: '88px max(20px, env(safe-area-inset-left)) 64px max(20px, env(safe-area-inset-right))',
+          padding: 'calc(max(114px, 12vh) + env(safe-area-inset-top)) max(18px, env(safe-area-inset-left)) max(64px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-right))',
           display: 'flex',
           flexDirection: 'column',
           gap: '32px',

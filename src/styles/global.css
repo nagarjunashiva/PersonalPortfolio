@@ -682,3 +682,19 @@ html[data-debug='true'] [data-blueprint]::after {
   background-color: var(--bg-paper);
   border-top: 1px solid var(--panel-stroke);
 }
+
+@media (max-width: 767px) {
+  .scatter-card {
+    border-radius: 10px;
+  }
+
+  .scatter-card-media {
+    height: calc(100% - 40px);
+  }
+
+  .scatter-card-meta {
+    height: 40px;
+    padding: 4px 8px;
+    gap: 1px;
+  }
+}
