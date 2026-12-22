@@ -135,7 +135,7 @@ export function TerminalApp({
   onOpenArchive,
   onExitPC,
 }: {
-  onLaunchApp: (view: 'dino' | 'breaker' | 'notepad' | 'desktop') => void;
+  onLaunchApp: (view: 'projects' | 'dino' | 'breaker' | 'notepad' | 'desktop') => void;
   onOpenSkills: () => void;
   onOpenArchive: () => void;
   onExitPC: () => void;
@@ -143,7 +143,7 @@ export function TerminalApp({
   const [lines, setLines] = useState<string[]>([
     'Microsoft Windows [Version 11.0.22631]',
     `C:\\Users\\Nagarjuna\\Desktop> help`,
-    'Commands: help | whoami | dir | projects | skills | dino | breaker | notepad | explorer | clear | exit',
+    'Commands: help | whoami | dir | books | projects | skills | dino | breaker | notepad | explorer | clear | exit',
   ]);
   const [input, setInput] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -163,17 +163,22 @@ export function TerminalApp({
       case 'help':
         nextOut.push(
           '  whoami    - Engineer bio & Madurai studio status',
-          '  dir       - List Desktop & Arcade folders',
+          '  dir       - List Desktop, Projects 3D & Arcade folders',
+          '  books     - Launch 3D Bookshelf Projects Showcase',
           '  projects  - List live Vercel builds',
           '  skills    - Open interactive Skills section',
           '  dino      - Launch Chrome Offline Dino Runner',
-          '  breaker   - Launch Block Breaker 2D',
+          '  breaker   - Launch Block Breaker Pro 2D',
           '  notepad   - Open Notepad text editor',
           '  explorer  - Return to File Explorer folder view',
           '  clear/cls - Clear console output',
           '  exit      - Exit Windows PC back to 3D Studio'
         );
         break;
+      case 'books':
+      case 'showcase':
+        onLaunchApp('projects');
+        return;
       case 'whoami':
         nextOut.push(
           `${PORTFOLIO_PROFILE.name} — ${PORTFOLIO_PROFILE.role}`,

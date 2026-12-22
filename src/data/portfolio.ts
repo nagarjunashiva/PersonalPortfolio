@@ -529,13 +529,13 @@ export const COFFEE_MUG_CAPTIONS: string[] = [
   'Session 01 — Every pixel serves a purpose.',
   'Session 02 — Every interaction tells a story.',
   'Session 03 — Code is like humor. When you have to explain it, it is bad.',
-  'Session 04 — 10 live production builds deployed on Vercel.',
+  'Session 04 — 11 live production builds deployed on Vercel.',
   'Session 05 — Open to Work · Madurai, Tamil Nadu.',
   'Session 06 — Designing & engineering intent-first interfaces.',
 ];
 
 export const AVATAR_POKE_LINES: [string, string, string] = [
-  'Optical Core — Click the geodesic glass core to explore all 10 Deployed Builds, Philosophy & Contact.',
-  'Dual displays — Select the left monitor for Flagship & Core Builds or right monitor for Philosophy.',
+  'Optical Core — Click the geodesic glass core to explore all 11 Deployed Builds, Philosophy & Contact.',
+  'Windows 11 PC — Click the widescreen monitor or desktop tower to open 3D Project Books & 2 Arcade Games.',
   'Calibrating optical gimbals — Returning cursor lock in 6 seconds.',
 ];

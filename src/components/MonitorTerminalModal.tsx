@@ -10,6 +10,7 @@ import {
   readHighScore,
 } from './win11/WinGames';
 import {
+  WindowsBooksIcon,
   WindowsBreakerIcon,
   WindowsChromeIcon,
   WindowsFolderIcon,
@@ -19,6 +20,7 @@ import {
   WindowsTerminalIcon,
 } from './win11/WinIcons';
 import { NotepadApp, TerminalApp } from './win11/WinApps';
+import { BooksShowcase, type BookCfg } from './win11/BooksShowcase';
 
 export interface MonitorTerminalModalProps {
   theme: ThemeMode;
@@ -31,8 +33,17 @@ export interface MonitorTerminalModalProps {
   onOpenCaseStudy: (project: ProjectItem) => void;
 }
 
-type WinAppId = 'explorer' | 'dino' | 'breaker' | 'notepad' | 'terminal';
+type WinAppId = 'explorer' | 'projects' | 'dino' | 'breaker' | 'notepad' | 'terminal';
 type ExplorerFolder = 'games' | 'desktop' | 'documents' | 'pictures' | 'this-pc' | 'recycle-bin';
+
+const PROJECT_BOOK_PALETTES = [
+  { bg: '#0D2137', ink: '#F8FAFC', backRgb: '248,250,252' },
+  { bg: '#2C1418', ink: '#FDFBF4', backRgb: '253,251,244' },
+  { bg: '#161622', ink: '#E2E8F0', backRgb: '226,232,240' },
+  { bg: '#1D1830', ink: '#F4EFE6', backRgb: '244,239,230' },
+  { bg: '#0D272D', ink: '#F8FAFC', backRgb: '248,250,252' },
+  { bg: '#2B1B0E', ink: '#FDFBF4', backRgb: '253,251,244' },
+];
 
 const istClockFmt = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -86,7 +97,7 @@ export function MonitorTerminalModal({
   const [startQuery, setStartQuery] = useState('');
   const [wifiOnline, setWifiOnline] = useState(true);
 
-  const [folderHistory, setFolderHistory] = useState<ExplorerFolder[]>(['games']);
+  const [folderHistory, setFolderHistory] = useState<ExplorerFolder[]>(['desktop']);
   const [historyIdx, setHistoryIdx] = useState(0);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchFilter, setSearchFilter] = useState('');
@@ -161,6 +172,14 @@ export function MonitorTerminalModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
+      const openBookClose = document.querySelector(
+        '.bs-showcase[data-state="detail"] .bs-close-btn'
+      ) as HTMLElement | null;
+      if (openBookClose) {
+        foley.playPaperFlick();
+        openBookClose.click();
+        return;
+      }
       if (startMenuOpen) {
         setStartMenuOpen(false);
         return;
@@ -219,37 +238,55 @@ export function MonitorTerminalModal({
   const winInk = isDaylight ? '#111827' : '#F3F4F6';
   const winMuted = isDaylight ? '#6B7280' : '#9CA3AF';
 
+  const projectBooks: BookCfg[] = useMemo(
+    () =>
+      PORTFOLIO_PROJECTS.map((proj, idx) => {
+        const pal = PROJECT_BOOK_PALETTES[idx % PROJECT_BOOK_PALETTES.length];
+        return {
+          id: proj.id,
+          title: proj.title,
+          author: proj.subtitle,
+          year: proj.year,
+          stars: 5,
+          desc: proj.summary || proj.tagline,
+          stackLabel: proj.durationOrStack,
+          liveUrl: proj.links[0]?.href,
+          images: proj.imageUrl ? { front: proj.imageUrl } : undefined,
+          spineBg: pal.bg,
+          backBg: pal.bg,
+          spineInk: pal.ink,
+          backInk: pal.backRgb,
+          chapters: [proj.role, ...proj.deliverables, ...proj.techStack.slice(0, 3)],
+        };
+      }),
+    []
+  );
+
   const windowTitle =
-    activeApp === 'dino'
-      ? 'Dino Runner — Offline Browser'
-      : activeApp === 'breaker'
-        ? 'Block Breaker 2D'
-        : activeApp === 'notepad'
-          ? 'notes.txt — Notepad'
-          : activeApp === 'terminal'
-            ? 'Command Prompt — C:\\Users\\Nagarjuna'
-            : `${FOLDER_META[currentFolder].label} — File Explorer`;
+    activeApp === 'projects'
+      ? 'Projects Showcase — 3D Bookshelf'
+      : activeApp === 'dino'
+        ? 'Dino Runner — Offline Browser'
+        : activeApp === 'breaker'
+          ? 'Block Breaker Pro 2D'
+          : activeApp === 'notepad'
+            ? 'notes.txt — Notepad'
+            : activeApp === 'terminal'
+              ? 'Command Prompt — C:\\Users\\Nagarjuna'
+              : `${FOLDER_META[currentFolder].label} — File Explorer`;
 
   const pinnedApps = useMemo(
     () => [
+      { id: 'projects', label: 'Projects (3D)', icon: <WindowsBooksIcon size={28} />, run: () => openAppWindow('projects') },
       { id: 'explorer', label: 'File Explorer', icon: <WindowsFolderIcon size={28} />, run: () => navigateFolder('games') },
       { id: 'dino', label: 'Dino Runner', icon: <WindowsChromeIcon size={28} />, run: () => openAppWindow('dino') },
       { id: 'breaker', label: 'Block Breaker', icon: <WindowsBreakerIcon size={28} />, run: () => openAppWindow('breaker') },
       { id: 'notepad', label: 'Notepad', icon: <WindowsNotepadIcon size={28} />, run: () => openAppWindow('notepad') },
       { id: 'terminal', label: 'Terminal', icon: <WindowsTerminalIcon size={28} />, run: () => openAppWindow('terminal') },
       {
-        id: 'projects',
-        label: '11 Projects',
-        icon: <WindowsPcIcon size={28} />,
-        run: () => {
-          onClose();
-          onOpenArchive('projects');
-        },
-      },
-      {
         id: 'skills',
         label: 'Skills Grid',
-        icon: <WindowsFolderIcon size={28} />,
+        icon: <WindowsPcIcon size={28} />,
         run: () => {
           onClose();
           onOpenSkills();
@@ -258,11 +295,11 @@ export function MonitorTerminalModal({
       {
         id: 'theme',
         label: isDaylight ? '2 AM Mode' : 'Light Mode',
-        icon: <WindowsPcIcon size={28} />,
+        icon: <WindowsFolderIcon size={28} />,
         run: () => onToggleTheme(),
       },
     ],
-    [isDaylight, navigateFolder, onClose, onOpenArchive, onOpenSkills, onToggleTheme, openAppWindow]
+    [isDaylight, navigateFolder, onClose, onOpenSkills, onToggleTheme, openAppWindow]
   );
 
   const filteredPinned = useMemo(() => {
@@ -295,26 +332,33 @@ export function MonitorTerminalModal({
         fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
       }}
     >
-      {/* Monitor Frame */}
+      {/* Realistic Windows 11 Hardware Monitor Shell & Stand */}
       <div
-        onClick={(e) => {
-          e.stopPropagation();
-          if (startMenuOpen) setStartMenuOpen(false);
-        }}
+        onClick={(e) => e.stopPropagation()}
         style={{
-          position: 'relative',
-          width: 'min(1040px, 100%)',
-          height: 'min(680px, 92dvh)',
-          borderRadius: '10px',
-          border: '6px solid #14161B',
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.65)',
-          overflow: 'hidden',
+          width: 'min(1060px, 100%)',
+          maxHeight: '95dvh',
           display: 'flex',
           flexDirection: 'column',
-          background: wallpaperBg,
-          backgroundColor: isDaylight ? '#DBEAFE' : '#081022',
+          alignItems: 'center',
         }}
       >
+        <div
+          className="win-pc-bezel"
+          onClick={() => {
+            if (startMenuOpen) setStartMenuOpen(false);
+          }}
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: 'min(672px, 90dvh)',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            background: wallpaperBg,
+            backgroundColor: isDaylight ? '#DBEAFE' : '#081022',
+          }}
+        >
         {/* Subtle Bloom Ribbons */}
         <svg
           aria-hidden="true"
@@ -401,9 +445,10 @@ export function MonitorTerminalModal({
               >
                 {[
                   { label: 'This PC', icon: <WindowsPcIcon size={34} />, onClick: () => navigateFolder('this-pc') },
+                  { label: 'Projects 3D', icon: <WindowsBooksIcon size={34} />, onClick: () => openAppWindow('projects') },
                   { label: 'Games', icon: <WindowsFolderIcon size={36} />, onClick: () => navigateFolder('games') },
                   { label: 'Dino Runner', icon: <WindowsChromeIcon size={34} />, onClick: () => openAppWindow('dino') },
-                  { label: 'Breaker 2D', icon: <WindowsBreakerIcon size={34} />, onClick: () => openAppWindow('breaker') },
+                  { label: 'Breaker Pro', icon: <WindowsBreakerIcon size={34} />, onClick: () => openAppWindow('breaker') },
                   { label: 'Notepad', icon: <WindowsNotepadIcon size={34} />, onClick: () => openAppWindow('notepad') },
                   { label: 'Terminal', icon: <WindowsTerminalIcon size={34} />, onClick: () => openAppWindow('terminal') },
                   { label: 'Recycle Bin', icon: <WindowsRecycleBinIcon size={34} />, onClick: () => navigateFolder('recycle-bin') },
@@ -472,7 +517,9 @@ export function MonitorTerminalModal({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                  {activeApp === 'dino' ? (
+                  {activeApp === 'projects' ? (
+                    <WindowsBooksIcon size={18} />
+                  ) : activeApp === 'dino' ? (
                     <WindowsChromeIcon size={18} />
                   ) : activeApp === 'breaker' ? (
                     <WindowsBreakerIcon size={18} />
@@ -492,7 +539,7 @@ export function MonitorTerminalModal({
                   {activeApp !== 'explorer' && (
                     <button
                       type="button"
-                      onClick={() => navigateFolder('games')}
+                      onClick={() => setActiveApp('explorer')}
                       style={{
                         border: 'none',
                         borderLeft: `1px solid ${winBorder}`,
@@ -504,7 +551,7 @@ export function MonitorTerminalModal({
                         cursor: 'pointer',
                       }}
                     >
-                      &lt;- Folders
+                      &lt;- Explorer
                     </button>
                   )}
                   <button
@@ -734,6 +781,13 @@ export function MonitorTerminalModal({
 
                     <button
                       type="button"
+                      onClick={() => openAppWindow('projects')}
+                      style={{ textAlign: 'left', padding: '6px 9px', border: 'none', background: 'transparent', color: '#F59E0B', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      Projects (3D Books)
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openAppWindow('notepad')}
                       style={{ textAlign: 'left', padding: '6px 9px', border: 'none', background: 'transparent', color: '#38BDF8', fontWeight: 600, cursor: 'pointer' }}
                     >
@@ -749,8 +803,27 @@ export function MonitorTerminalModal({
                   </aside>
                 )}
 
-                <div style={{ flex: 1, padding: 'clamp(12px, 2vw, 18px)', minWidth: 0 }}>
-                  {activeApp === 'dino' ? (
+                <div
+                  style={{
+                    flex: 1,
+                    padding: activeApp === 'projects' ? 0 : 'clamp(12px, 2vw, 18px)',
+                    minWidth: 0,
+                    minHeight: 0,
+                    display: activeApp === 'projects' ? 'flex' : 'block',
+                  }}
+                >
+                  {activeApp === 'projects' ? (
+                    <BooksShowcase
+                      books={projectBooks}
+                      heroTitle="Projects"
+                      navTitle="Portfolio Volumes · 3D Shelf"
+                      isDaylight={isDaylight}
+                      onOpenCaseStudy={(book) => {
+                        const match = PORTFOLIO_PROJECTS.find((p) => p.id === book.id);
+                        if (match) onOpenCaseStudy(match);
+                      }}
+                    />
+                  ) : activeApp === 'dino' ? (
                     <OfflineDinoCanvas isDaylight={isDaylight} wifiOnline={wifiOnline} onToggleWifi={handleToggleWifi} />
                   ) : activeApp === 'breaker' ? (
                     <BlockBreakerCanvas isDaylight={isDaylight} />
@@ -774,13 +847,13 @@ export function MonitorTerminalModal({
                       {[
                         {
                           title: 'Dino Runner',
-                          sub: 'File folder · Chrome Offline Game',
+                          sub: 'File folder · Chrome Offline Pro',
                           meta: `Best: ${String(dinoHi).padStart(5, '0')}`,
                           onClick: () => openAppWindow('dino'),
                         },
                         {
-                          title: 'Block Breaker 2D',
-                          sub: 'File folder · Arcade Paddle Game',
+                          title: 'Block Breaker Pro',
+                          sub: 'File folder · 4-Level Power-Up Arcade',
                           meta: `Best: ${String(breakerHi).padStart(4, '0')}`,
                           onClick: () => openAppWindow('breaker'),
                         },
@@ -815,11 +888,12 @@ export function MonitorTerminalModal({
                         ))}
                     </div>
                   ) : currentFolder === 'desktop' ? (
-                    <div style={{ display: 'grid', gridTemplateColumns: viewMode === 'list' ? '1fr' : 'repeat(auto-fill, minmax(170px, 1fr))', gap: '10px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: viewMode === 'list' ? '1fr' : 'repeat(auto-fill, minmax(185px, 1fr))', gap: '10px' }}>
                       {[
-                        { title: 'Games', sub: 'File folder (2 games)', icon: <WindowsFolderIcon size={36} />, run: () => navigateFolder('games') },
+                        { title: 'Projects 3D Bookshelf', sub: '11 Interactive 3D Project Volumes', icon: <WindowsBooksIcon size={38} />, run: () => openAppWindow('projects') },
+                        { title: 'Games (Arcade)', sub: 'Folder · Dino Runner & Breaker Pro', icon: <WindowsFolderIcon size={38} />, run: () => navigateFolder('games') },
+                        { title: 'Pictures', sub: '11 Project Captures', icon: <WindowsFolderIcon size={36} />, run: () => navigateFolder('pictures') },
                         { title: 'Documents', sub: 'Resume & Skills notes', icon: <WindowsFolderIcon size={36} />, run: () => navigateFolder('documents') },
-                        { title: 'Pictures', sub: '11 Live Screenshots', icon: <WindowsFolderIcon size={36} />, run: () => navigateFolder('pictures') },
                         { title: 'notes.txt', sub: 'Notepad text file', icon: <WindowsNotepadIcon size={36} />, run: () => openAppWindow('notepad') },
                         { title: 'Terminal.exe', sub: 'Windows Command Line', icon: <WindowsTerminalIcon size={36} />, run: () => openAppWindow('terminal') },
                       ]
@@ -886,38 +960,61 @@ export function MonitorTerminalModal({
                         ))}
                     </div>
                   ) : currentFolder === 'pictures' ? (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px' }}>
-                      {PORTFOLIO_PROJECTS.filter((p) => p.imageUrl && filterMatches(p.title + p.subtitle)).map((proj) => (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '0.76rem', color: winMuted }}>
+                          {PORTFOLIO_PROJECTS.length} live project screenshots
+                        </span>
                         <button
-                          key={proj.id}
                           type="button"
-                          onClick={() => onOpenCaseStudy(proj)}
-                          className="win-folder-item"
+                          onClick={() => openAppWindow('projects')}
                           style={{
-                            padding: '8px',
+                            border: 'none',
                             borderRadius: '6px',
-                            border: `1px solid ${winBorder}`,
-                            backgroundColor: winCard,
-                            color: winInk,
-                            textAlign: 'left',
+                            backgroundColor: '#0078D4',
+                            color: '#FFFFFF',
+                            padding: '6px 12px',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
                             cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '6px',
                           }}
                         >
-                          <img
-                            src={proj.imageUrl}
-                            alt={proj.title}
-                            loading="lazy"
-                            decoding="async"
-                            style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', objectPosition: 'top center', borderRadius: '4px' }}
-                          />
-                          <div style={{ fontWeight: 600, fontSize: '0.78rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {proj.title}.png
-                          </div>
+                          Open in 3D Bookshelf →
                         </button>
-                      ))}
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px' }}>
+                        {PORTFOLIO_PROJECTS.filter((p) => p.imageUrl && filterMatches(p.title + p.subtitle)).map((proj) => (
+                          <button
+                            key={proj.id}
+                            type="button"
+                            onClick={() => onOpenCaseStudy(proj)}
+                            className="win-folder-item"
+                            style={{
+                              padding: '8px',
+                              borderRadius: '6px',
+                              border: `1px solid ${winBorder}`,
+                              backgroundColor: winCard,
+                              color: winInk,
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '6px',
+                            }}
+                          >
+                            <img
+                              src={proj.imageUrl}
+                              alt={proj.title}
+                              loading="lazy"
+                              decoding="async"
+                              style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', objectPosition: 'top center', borderRadius: '4px' }}
+                            />
+                            <div style={{ fontWeight: 600, fontSize: '0.78rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {proj.title}.png
+                            </div>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   ) : currentFolder === 'this-pc' ? (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
@@ -1174,11 +1271,12 @@ export function MonitorTerminalModal({
             </button>
 
             {[
-              { id: 'explorer' as const, label: 'File Explorer', icon: <WindowsFolderIcon size={22} /> },
-              { id: 'dino' as const, label: 'Chrome Dino', icon: <WindowsChromeIcon size={22} /> },
-              { id: 'breaker' as const, label: 'Block Breaker', icon: <WindowsBreakerIcon size={22} /> },
-              { id: 'notepad' as const, label: 'Notepad', icon: <WindowsNotepadIcon size={22} /> },
-              { id: 'terminal' as const, label: 'Terminal', icon: <WindowsTerminalIcon size={22} /> },
+              { id: 'explorer' as const, label: 'File Explorer', icon: <WindowsFolderIcon size={20} /> },
+              { id: 'projects' as const, label: 'Projects 3D Books', icon: <WindowsBooksIcon size={20} /> },
+              { id: 'dino' as const, label: 'Chrome Dino', icon: <WindowsChromeIcon size={20} /> },
+              { id: 'breaker' as const, label: 'Block Breaker', icon: <WindowsBreakerIcon size={20} /> },
+              { id: 'notepad' as const, label: 'Notepad', icon: <WindowsNotepadIcon size={20} /> },
+              { id: 'terminal' as const, label: 'Terminal', icon: <WindowsTerminalIcon size={20} /> },
             ].map((dock) => {
               const isFocused = activeApp === dock.id && !minimized;
               const isOpen = activeApp === dock.id;
@@ -1256,6 +1354,32 @@ export function MonitorTerminalModal({
             </div>
           </div>
         </footer>
+
+        {/* Physical Monitor Chin Bezel + Windows Logo + Power LED */}
+        <div className="win-pc-chin" aria-hidden="true">
+          <span>WORKSTATION · 27&quot; QHD IPS</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#cbd5e1' }}>
+            <span style={{ width: '6px', height: '6px', background: '#38BDF8', display: 'inline-block' }} />
+            <span>WINDOWS 11 PC</span>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>PWR</span>
+            <span
+              style={{
+                width: '6px',
+                height: '6px',
+                borderRadius: '999px',
+                backgroundColor: '#22C55E',
+                boxShadow: '0 0 6px #22C55E',
+                display: 'inline-block',
+              }}
+            />
+          </span>
+        </div>
+        </div>
+        {/* Physical Brushed Metal Monitor Stand Neck & Base (Desktop) */}
+        <div className="win-pc-stand-neck" aria-hidden="true" />
+        <div className="win-pc-stand-neck win-pc-stand-foot" aria-hidden="true" />
       </div>
     </div>
   );

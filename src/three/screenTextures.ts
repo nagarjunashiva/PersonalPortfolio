@@ -36,13 +36,13 @@ function drawWinFolder(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
 }
 
 /**
- * Primary ultrawide workstation monitor texture:
- * Realistic Windows 11-style Bloom wallpaper, desktop folders, File Explorer window preview & centered taskbar.
+ * Primary widescreen Windows 11 PC workstation monitor texture (1024x540):
+ * Crisp Windows 11 Bloom wallpaper, Desktop icons, File Explorer + Projects showcase preview, & centered taskbar.
  */
 export function createCodeScreenTexture(): AnimatedScreenTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = 384;
+  canvas.width = 1024;
+  canvas.height = 540;
   const ctx = canvas.getContext('2d');
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -59,21 +59,21 @@ export function createCodeScreenTexture(): AnimatedScreenTexture {
     if (!ctx || key === lastFrameKey) return;
     lastFrameKey = key;
 
-    // 1. Windows 11 Bloom Wallpaper Base
-    const bgGrad = ctx.createLinearGradient(0, 0, 768, 384);
+    // 1. Authentic Windows 11 Bloom Wallpaper Base
+    const bgGrad = ctx.createLinearGradient(0, 0, 1024, 540);
     if (isDaylight) {
-      bgGrad.addColorStop(0, '#D7EAFE');
-      bgGrad.addColorStop(0.55, '#9EC9FA');
-      bgGrad.addColorStop(1, '#589DF2');
+      bgGrad.addColorStop(0, '#E2EEFF');
+      bgGrad.addColorStop(0.55, '#9DC7FA');
+      bgGrad.addColorStop(1, '#5897EB');
     } else {
-      bgGrad.addColorStop(0, '#070E1F');
-      bgGrad.addColorStop(0.5, '#0C1C3D');
-      bgGrad.addColorStop(1, '#091124');
+      bgGrad.addColorStop(0, '#050B18');
+      bgGrad.addColorStop(0.52, '#0B1D42');
+      bgGrad.addColorStop(1, '#070F22');
     }
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 768, 384);
+    ctx.fillRect(0, 0, 1024, 540);
 
-    // Layered translucent Windows Bloom flower petals in center-right
+    // Layered translucent Windows Bloom petals
     const drawPetal = (
       cx: number,
       cy: number,
@@ -86,7 +86,7 @@ export function createCodeScreenTexture(): AnimatedScreenTexture {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(rot);
-      const pg = ctx.createRadialGradient(-rx * 0.2, -ry * 0.2, 6, 0, 0, Math.max(rx, ry));
+      const pg = ctx.createRadialGradient(-rx * 0.2, -ry * 0.2, 10, 0, 0, Math.max(rx, ry));
       pg.addColorStop(0, c1);
       pg.addColorStop(1, c2);
       ctx.fillStyle = pg;
@@ -97,223 +97,187 @@ export function createCodeScreenTexture(): AnimatedScreenTexture {
     };
 
     if (isDaylight) {
-      drawPetal(430, 175, 165, 105, -0.38, 'rgba(37, 99, 235, 0.72)', 'rgba(96, 165, 250, 0.08)');
-      drawPetal(370, 190, 150, 92, 0.45, 'rgba(59, 130, 246, 0.78)', 'rgba(147, 197, 253, 0.05)');
-      drawPetal(475, 210, 130, 82, 0.92, 'rgba(14, 165, 233, 0.68)', 'rgba(186, 230, 253, 0.05)');
-      drawPetal(418, 150, 110, 68, -0.85, 'rgba(96, 165, 250, 0.8)', 'rgba(219, 234, 254, 0.1)');
+      drawPetal(590, 240, 220, 140, -0.38, 'rgba(37, 99, 235, 0.72)', 'rgba(96, 165, 250, 0.08)');
+      drawPetal(510, 265, 200, 125, 0.45, 'rgba(59, 130, 246, 0.78)', 'rgba(147, 197, 253, 0.05)');
+      drawPetal(645, 290, 175, 110, 0.92, 'rgba(14, 165, 233, 0.68)', 'rgba(186, 230, 253, 0.05)');
+      drawPetal(570, 205, 145, 90, -0.85, 'rgba(96, 165, 250, 0.8)', 'rgba(219, 234, 254, 0.1)');
     } else {
-      drawPetal(430, 175, 172, 108, -0.38, 'rgba(37, 99, 235, 0.62)', 'rgba(15, 23, 42, 0)');
-      drawPetal(372, 195, 155, 95, 0.44, 'rgba(56, 189, 248, 0.56)', 'rgba(12, 28, 61, 0)');
-      drawPetal(476, 205, 132, 86, 0.92, 'rgba(14, 165, 233, 0.48)', 'rgba(15, 23, 42, 0)');
-      drawPetal(418, 150, 112, 68, -0.85, 'rgba(96, 165, 250, 0.68)', 'rgba(30, 58, 138, 0)');
+      drawPetal(590, 240, 228, 145, -0.38, 'rgba(37, 99, 235, 0.64)', 'rgba(15, 23, 42, 0)');
+      drawPetal(512, 268, 205, 128, 0.44, 'rgba(56, 189, 248, 0.58)', 'rgba(12, 28, 61, 0)');
+      drawPetal(648, 286, 178, 114, 0.92, 'rgba(14, 165, 233, 0.5)', 'rgba(15, 23, 42, 0)');
+      drawPetal(570, 205, 148, 92, -0.85, 'rgba(96, 165, 250, 0.72)', 'rgba(30, 58, 138, 0)');
     }
 
-    // 2. Desktop Shortcut Icons (left column)
+    // 2. Desktop Shortcut Icons Column
     const iconText = isDaylight ? '#0F172A' : '#F8FAFC';
     ctx.textAlign = 'center';
-    ctx.font = '600 10px sans-serif';
+    ctx.font = '600 13px sans-serif';
 
-    // Shortcut 1: This PC
+    // This PC
     ctx.fillStyle = '#38BDF8';
-    ctx.fillRect(28, 22, 28, 20);
+    ctx.fillRect(34, 28, 36, 24);
     ctx.fillStyle = '#0F172A';
-    ctx.fillRect(30, 24, 24, 16);
+    ctx.fillRect(37, 31, 30, 18);
     ctx.fillStyle = '#94A3B8';
-    ctx.fillRect(38, 43, 8, 3);
+    ctx.fillRect(46, 53, 12, 4);
     ctx.fillStyle = iconText;
-    ctx.fillText('This PC', 42, 59);
+    ctx.fillText('This PC', 52, 74);
 
-    // Shortcut 2: Recycle Bin
-    ctx.strokeStyle = isDaylight ? '#334155' : '#CBD5E1';
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(32, 76, 20, 22);
-    ctx.fillStyle = iconText;
-    ctx.fillText('Recycle Bin', 42, 111);
-
-    // Shortcut 3: Yellow Dino Folder
-    drawWinFolder(ctx, 27, 130, 30, 24);
-    ctx.fillStyle = iconText;
-    ctx.fillText('Dino Game', 42, 168);
-
-    // Shortcut 4: Yellow Breaker Folder
-    drawWinFolder(ctx, 27, 186, 30, 24);
-    ctx.fillStyle = iconText;
-    ctx.fillText('Breaker 2D', 42, 224);
-
-    // 3. Subtle Open File Explorer Preview Window in center-right
-    const winX = 248;
-    const winY = 58;
-    const winW = 368;
-    const winH = 232;
-    ctx.fillStyle = isDaylight ? 'rgba(255,255,255,0.92)' : 'rgba(28, 30, 36, 0.94)';
+    // Projects 3D
+    ctx.fillStyle = '#0EA5E9';
     ctx.beginPath();
-    ctx.roundRect(winX, winY, winW, winH, 8);
+    ctx.roundRect(35, 96, 16, 26, 3);
     ctx.fill();
-    ctx.strokeStyle = isDaylight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.14)';
-    ctx.lineWidth = 1;
+    ctx.fillStyle = '#F59E0B';
+    ctx.beginPath();
+    ctx.roundRect(53, 96, 16, 26, 3);
+    ctx.fill();
+    ctx.fillStyle = iconText;
+    ctx.fillText('Projects 3D', 52, 139);
+
+    // Yellow Games Folder
+    drawWinFolder(ctx, 33, 160, 38, 30);
+    ctx.fillStyle = iconText;
+    ctx.fillText('Games', 52, 208);
+
+    // Dino Runner Chrome icon
+    ctx.fillStyle = '#22C55E';
+    ctx.beginPath();
+    ctx.arc(52, 244, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(52, 244, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0EA5E9';
+    ctx.beginPath();
+    ctx.arc(52, 244, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = iconText;
+    ctx.fillText('Dino Runner', 52, 276);
+
+    // Recycle Bin
+    ctx.strokeStyle = isDaylight ? '#334155' : '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(40, 298, 24, 28);
+    ctx.fillStyle = iconText;
+    ctx.fillText('Recycle Bin', 52, 344);
+
+    // 3. Central Windows 11 Explorer + Showcase Card Window
+    const winX = 240;
+    const winY = 66;
+    const winW = 590;
+    const winH = 368;
+    ctx.fillStyle = isDaylight ? 'rgba(255,255,255,0.94)' : 'rgba(26, 28, 35, 0.94)';
+    ctx.beginPath();
+    ctx.roundRect(winX, winY, winW, winH, 10);
+    ctx.fill();
+    ctx.strokeStyle = isDaylight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Window title strip & address bar
-    ctx.fillStyle = isDaylight ? '#EEF2F6' : '#262932';
+    // Titlebar
+    ctx.fillStyle = isDaylight ? '#EFF3F8' : '#242731';
     ctx.beginPath();
-    ctx.roundRect(winX, winY, winW, 34, [8, 8, 0, 0]);
+    ctx.roundRect(winX, winY, winW, 44, [10, 10, 0, 0]);
     ctx.fill();
     ctx.textAlign = 'left';
-    ctx.fillStyle = isDaylight ? '#1E293B' : '#F1F5F9';
-    ctx.font = '600 11px sans-serif';
-    ctx.fillText('Games  —  File Explorer', winX + 14, winY + 21);
+    ctx.fillStyle = isDaylight ? '#0F172A' : '#F8FAFC';
+    ctx.font = '600 15px sans-serif';
+    ctx.fillText('Workstation  —  File Explorer', winX + 18, winY + 27);
 
-    // Window caption buttons (- [] x)
+    // Minimize / Maximize / Close controls
     ctx.fillStyle = isDaylight ? '#475569' : '#94A3B8';
-    ctx.fillRect(winX + winW - 64, winY + 16, 9, 1.5);
-    ctx.strokeRect(winX + winW - 44, winY + 12, 8, 8);
+    ctx.fillRect(winX + winW - 84, winY + 22, 12, 2);
+    ctx.strokeRect(winX + winW - 58, winY + 16, 11, 11);
     ctx.fillStyle = '#EF4444';
-    ctx.fillRect(winX + winW - 24, winY + 12, 8, 8);
+    ctx.fillRect(winX + winW - 32, winY + 16, 11, 11);
 
-    // Two clear yellow folders inside Explorer preview
-    drawWinFolder(ctx, winX + 46, winY + 68, 62, 48);
-    drawWinFolder(ctx, winX + 186, winY + 68, 62, 48);
-
-    ctx.fillStyle = isDaylight ? '#0F172A' : '#E2E8F0';
-    ctx.font = '600 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('Dino Runner', winX + 77, winY + 134);
-    ctx.fillText('Block Breaker', winX + 217, winY + 134);
-
-    // Subtle status strip inside Explorer
-    ctx.fillStyle = isDaylight ? '#64748B' : '#94A3B8';
-    ctx.font = '10px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('2 folders  ·  Click monitor to open', winX + 16, winY + winH - 14);
-
-    // 4. Windows 11 Taskbar along bottom edge
-    ctx.fillStyle = isDaylight ? 'rgba(241, 245, 249, 0.90)' : 'rgba(18, 22, 32, 0.90)';
-    ctx.fillRect(0, 344, 768, 40);
-    ctx.fillStyle = isDaylight ? 'rgba(15,23,42,0.1)' : 'rgba(255,255,255,0.09)';
-    ctx.fillRect(0, 344, 768, 1);
-
-    // Centered Start 4-pane blue logo
-    const sx = 312;
-    const sy = 355;
-    ctx.fillStyle = '#38BDF8';
-    ctx.fillRect(sx, sy, 8, 8);
-    ctx.fillRect(sx + 10, sy, 8, 8);
-    ctx.fillStyle = '#0284C7';
-    ctx.fillRect(sx, sy + 10, 8, 8);
-    ctx.fillRect(sx + 10, sy + 10, 8, 8);
-
-    // Search bar pill
-    ctx.fillStyle = isDaylight ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.1)';
+    // Three Crisp Desktop Icons Inside Explorer
+    drawWinFolder(ctx, winX + 54, winY + 96, 86, 68);
+    drawWinFolder(ctx, winX + 244, winY + 96, 86, 68);
+    ctx.fillStyle = '#0EA5E9';
     ctx.beginPath();
-    ctx.roundRect(344, 353, 72, 22, 11);
+    ctx.roundRect(winX + 434, winY + 96, 38, 68, 5);
+    ctx.fill();
+    ctx.fillStyle = '#FF4B2B';
+    ctx.beginPath();
+    ctx.roundRect(winX + 478, winY + 96, 38, 68, 5);
+    ctx.fill();
+
+    ctx.fillStyle = isDaylight ? '#0F172A' : '#F1F5F9';
+    ctx.font = '600 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Dino Runner', winX + 97, winY + 190);
+    ctx.fillText('Block Breaker', winX + 287, winY + 190);
+    ctx.fillText('3D Books (11)', winX + 475, winY + 190);
+
+    // Address / hint footer inside Explorer
+    ctx.fillStyle = isDaylight ? '#64748B' : '#94A3B8';
+    ctx.font = '13px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('This PC > Desktop  ·  Click monitor or PC tower to interact', winX + 22, winY + winH - 22);
+
+    // 4. Authentic Windows 11 Frosted Bottom Taskbar
+    ctx.fillStyle = isDaylight ? 'rgba(241, 245, 249, 0.92)' : 'rgba(17, 21, 31, 0.92)';
+    ctx.fillRect(0, 486, 1024, 54);
+    ctx.fillStyle = isDaylight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.1)';
+    ctx.fillRect(0, 486, 1024, 1.5);
+
+    // Centered Start 4-pane blue emblem
+    const sx = 382;
+    const sy = 500;
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(sx, sy, 11, 11);
+    ctx.fillRect(sx + 13, sy, 11, 11);
+    ctx.fillStyle = '#0284C7';
+    ctx.fillRect(sx, sy + 13, 11, 11);
+    ctx.fillRect(sx + 13, sy + 13, 11, 11);
+
+    // Search capsule
+    ctx.fillStyle = isDaylight ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.1)';
+    ctx.beginPath();
+    ctx.roundRect(422, 498, 96, 28, 14);
     ctx.fill();
     ctx.fillStyle = isDaylight ? '#64748B' : '#CBD5E1';
-    ctx.font = '10px sans-serif';
+    ctx.font = '13px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('Search', 358, 368);
+    ctx.fillText('Search', 442, 517);
 
-    // File Explorer taskbar icon (highlighted active underline)
-    drawWinFolder(ctx, 428, 354, 22, 17);
+    // Explorer icon (active indicator line)
+    drawWinFolder(ctx, 536, 500, 28, 22);
     ctx.fillStyle = '#38BDF8';
-    ctx.fillRect(434, 377, 10, 2.5);
+    ctx.fillRect(544, 530, 12, 3);
 
-    // Chrome/Edge browser icon on taskbar
+    // Projects Books icon
+    ctx.fillStyle = '#F59E0B';
+    ctx.fillRect(580, 501, 10, 22);
+    ctx.fillStyle = '#0EA5E9';
+    ctx.fillRect(592, 501, 10, 22);
+
+    // Chrome Dino icon
     ctx.fillStyle = pulse === 0 ? '#0EA5E9' : '#38BDF8';
     ctx.beginPath();
-    ctx.arc(470, 364, 9, 0, Math.PI * 2);
+    ctx.arc(624, 512, 11, 0, Math.PI * 2);
     ctx.fill();
 
-    // Right system tray clock
+    // Terminal icon
+    ctx.fillStyle = '#18181B';
+    ctx.beginPath();
+    ctx.roundRect(650, 501, 24, 22, 4);
+    ctx.fill();
+    ctx.fillStyle = '#38BDF8';
+    ctx.font = '700 12px monospace';
+    ctx.fillText('>_', 655, 516);
+
+    // Right System Tray IST Clock
     ctx.textAlign = 'right';
     ctx.fillStyle = isDaylight ? '#0F172A' : '#F8FAFC';
-    ctx.font = '600 11px sans-serif';
-    ctx.fillText(timeLabel, 750, 362);
+    ctx.font = '600 14px sans-serif';
+    ctx.fillText(timeLabel, 1002, 509);
     ctx.fillStyle = isDaylight ? '#475569' : '#94A3B8';
-    ctx.font = '9px sans-serif';
-    ctx.fillText('ENG · IN', 750, 375);
-
-    texture.needsUpdate = true;
-  };
-
-  update(0, false);
-
-  return {
-    texture,
-    update,
-    dispose: () => texture.dispose(),
-  };
-}
-
-/**
- * Secondary angled vertical reference monitor: Clean NLE Timeline / Grading Scope.
- */
-export function createTimelineScreenTexture(): AnimatedScreenTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 384;
-  const ctx = canvas.getContext('2d');
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-
-  let lastFrameKey = '';
-
-  const update = (tickIndex: number, isDaylight: boolean) => {
-    const step = tickIndex % 24;
-    const key = `${step}-${isDaylight ? 'd' : 'n'}`;
-    if (!ctx || key === lastFrameKey) return;
-    lastFrameKey = key;
-
-    ctx.fillStyle = '#0B0D12';
-    ctx.fillRect(0, 0, 512, 384);
-
-    // Program monitor viewport with subtle 2.39:1 cinemascope guide
-    ctx.fillStyle = '#131620';
-    ctx.fillRect(20, 20, 472, 186);
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(20, 20, 472, 186);
-
-    // Subtle letterbox bars & vector reticle
-    ctx.fillStyle = '#07080B';
-    ctx.fillRect(20, 20, 472, 18);
-    ctx.fillRect(20, 188, 472, 18);
-
-    ctx.strokeStyle = 'rgba(90, 200, 250, 0.35)';
-    ctx.beginPath();
-    ctx.arc(256, 113, 38, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.fillStyle = '#ECEAE4';
-    ctx.font = '600 13px monospace';
-    ctx.fillText(`01:02:14:${String(step).padStart(2, '0')}  24FPS`, 34, 58);
-
-    // Clean Multi-track NLE timeline
-    const tracks = [
-      { y: 226, color: '#5AC8FA', label: 'V2', blocks: [[54, 110], [180, 128], [326, 148]] },
-      { y: 266, color: '#FF4B2B', label: 'V1', blocks: [[54, 180], [248, 124], [384, 96]] },
-      { y: 306, color: '#454C5E', label: 'A1', blocks: [[54, 426]] },
-    ];
-
-    ctx.font = '12px monospace';
-    for (const track of tracks) {
-      ctx.fillStyle = '#717888';
-      ctx.fillText(track.label, 20, track.y + 18);
-      for (const [bx, bw] of track.blocks) {
-        ctx.fillStyle = track.color;
-        ctx.fillRect(bx, track.y, bw, 22);
-      }
-    }
-
-    const playheadX = 62 + (step / 24) * 412;
-    ctx.strokeStyle = '#FF4B2B';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(playheadX, 214);
-    ctx.lineTo(playheadX, 348);
-    ctx.stroke();
+    ctx.font = '11px sans-serif';
+    ctx.fillText('ENG · IN', 1002, 526);
 
     texture.needsUpdate = true;
   };

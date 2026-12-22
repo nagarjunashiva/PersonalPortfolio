@@ -21,7 +21,6 @@ import {
 import {
   createCodeScreenTexture,
   createStudioEnvironmentTexture,
-  createTimelineScreenTexture,
 } from '../three/screenTextures';
 import { AvatarRig } from './AvatarRig';
 import { foley } from '../audio/foley';
@@ -184,7 +183,6 @@ function StudioWorld({
   onToggleTheme,
   onToggleDebug,
   onOpenBookshelf,
-  onOpenMonitorShowcase,
   onOpenMonitorPC,
   onStartHeadDive,
   onDiveComplete,
@@ -222,7 +220,6 @@ function StudioWorld({
 
   const gradientMap = useMemo(() => createThreeBandGradientMap(), []);
   const codeScreen = useMemo(() => createCodeScreenTexture(), []);
-  const timelineScreen = useMemo(() => createTimelineScreenTexture(), []);
   const skyTextures = useMemo(
     () => ({
       night: createArchitecturalSkyTexture(false),
@@ -253,12 +250,11 @@ function StudioWorld({
       timer.dispose();
       gradientMap.dispose();
       codeScreen.dispose();
-      timelineScreen.dispose();
       if (ignoreTimeoutRef.current !== null) {
         window.clearTimeout(ignoreTimeoutRef.current);
       }
     };
-  }, [timer, gradientMap, codeScreen, timelineScreen]);
+  }, [timer, gradientMap, codeScreen]);
 
   const mergedGeoms = useMemo(() => {
     const deskArchitecture = mergeStaticBoxes([
@@ -479,9 +475,6 @@ function StudioWorld({
     const screenCodeMat = new THREE.MeshBasicMaterial({
       map: codeScreen.texture,
     });
-    const screenTimelineMat = new THREE.MeshBasicMaterial({
-      map: timelineScreen.texture,
-    });
     const windowSkyMat = new THREE.MeshBasicMaterial();
 
     return {
@@ -498,10 +491,9 @@ function StudioWorld({
       instancedKeycaps,
       crease,
       screenCodeMat,
-      screenTimelineMat,
       windowSkyMat,
     };
-  }, [codeScreen.texture, timelineScreen.texture]);
+  }, [codeScreen.texture]);
 
   // Update colors & wireframe in-place so theme swaps never stall WebGL with PMREM recompiles
   useEffect(() => {
@@ -532,7 +524,6 @@ function StudioWorld({
       mats.instancedBook,
       mats.instancedKeycaps,
       mats.screenCodeMat,
-      mats.screenTimelineMat,
       mats.windowSkyMat,
     ];
     for (const mat of wfTargets) {
@@ -657,7 +648,6 @@ function StudioWorld({
     if (tick12 !== acc.lastTick12) {
       acc.lastTick12 = tick12;
       codeScreen.update(tick12, isDaylight);
-      timelineScreen.update(tick12, isDaylight);
 
       if (steamGroupRef.current && !reducedMotion) {
         steamGroupRef.current.children.forEach((puff, i) => {
@@ -805,14 +795,14 @@ function StudioWorld({
         <torusGeometry args={[0.045, 0.005, 12, 32]} />
       </mesh>
 
-      {/* Primary Ultrawide Reference Display (Opens Workstation PC with 2 Playable 2D Game Folders) */}
-      <group position={[0.46, 1.15, -0.46]} rotation={[0, -0.10, 0]}>
-        {/* Anodized pillar neck & foot */}
-        <mesh position={[0, -0.24, -0.05]} material={mats.brushedMetal} castShadow>
-          <boxGeometry args={[0.075, 0.28, 0.045]} />
+      {/* Primary Windows 11 PC Widescreen Monitor (Opens Workstation OS, 3D Project Books & 2 Games) */}
+      <group position={[0.42, 1.15, -0.44]} rotation={[0, -0.07, 0]}>
+        {/* Ergonomic anodized VESA column & beveled foot */}
+        <mesh position={[0, -0.24, -0.055]} material={mats.brushedMetal} castShadow>
+          <boxGeometry args={[0.072, 0.30, 0.044]} />
         </mesh>
-        <mesh position={[0, -0.37, -0.01]} material={mats.brushedMetal} castShadow>
-          <boxGeometry args={[0.32, 0.012, 0.18]} />
+        <mesh position={[0, -0.376, -0.005]} material={mats.brushedMetal} castShadow>
+          <boxGeometry args={[0.36, 0.014, 0.21]} />
         </mesh>
         <group
           onClick={(e) => {
@@ -824,25 +814,61 @@ function StudioWorld({
             e.stopPropagation();
             handleHover({
               target: 'monitor',
-              label: '[ WINDOWS PC ]',
-              hint: 'OPEN WINDOWS DESKTOP & 2 GAME FOLDERS',
+              label: '[ WINDOWS 11 PC ]',
+              hint: 'OPEN DESKTOP · 3D PROJECT BOOKS & 2 GAMES',
               screenX: e.clientX,
               screenY: e.clientY,
             });
           }}
           onPointerOut={() => handleHover(null)}
         >
+          {/* Outer monitor bezel chassis */}
           <mesh material={mats.hardware} castShadow>
-            <boxGeometry args={[1.18, 0.56, 0.032]} />
+            <boxGeometry args={[1.18, 0.65, 0.032]} />
           </mesh>
-          <mesh position={[0, 0, 0.018]} material={mats.screenCodeMat}>
-            <planeGeometry args={[1.12, 0.51]} />
+          {/* Raised brushed metallic bottom chin bezel */}
+          <mesh position={[0, -0.305, 0.012]} material={mats.brushedMetal}>
+            <boxGeometry args={[1.18, 0.038, 0.016]} />
+          </mesh>
+          {/* Centered Windows 4-pane blue LED emblem on monitor chin */}
+          <mesh position={[-0.006, -0.299, 0.022]}>
+            <planeGeometry args={[0.009, 0.009]} />
+            <meshBasicMaterial color="#38BDF8" />
+          </mesh>
+          <mesh position={[0.006, -0.299, 0.022]}>
+            <planeGeometry args={[0.009, 0.009]} />
+            <meshBasicMaterial color="#38BDF8" />
+          </mesh>
+          <mesh position={[-0.006, -0.311, 0.022]}>
+            <planeGeometry args={[0.009, 0.009]} />
+            <meshBasicMaterial color="#0284C7" />
+          </mesh>
+          <mesh position={[0.006, -0.311, 0.022]}>
+            <planeGeometry args={[0.009, 0.009]} />
+            <meshBasicMaterial color="#0284C7" />
+          </mesh>
+          {/* Right-corner subtle monitor power status LED */}
+          <mesh position={[0.45, -0.305, 0.022]}>
+            <sphereGeometry args={[0.006, 10, 10]} />
+            <meshBasicMaterial color="#22C55E" />
+          </mesh>
+          {/* Top clip-on HD Webcam bar */}
+          <mesh position={[0, 0.338, 0.008]} material={mats.hardware} castShadow>
+            <boxGeometry args={[0.14, 0.024, 0.036]} />
+          </mesh>
+          <mesh position={[0, 0.338, 0.028]}>
+            <cylinderGeometry args={[0.007, 0.007, 0.006, 12]} />
+            <meshBasicMaterial color="#38BDF8" />
+          </mesh>
+          {/* Active 16:9 Windows 11 Display Plane */}
+          <mesh position={[0, 0.015, 0.018]} material={mats.screenCodeMat}>
+            <planeGeometry args={[1.12, 0.575]} />
           </mesh>
         </group>
 
-        {/* Precision Debug CAD Wireframe Button on Bezel Corner */}
+        {/* Precision Debug CAD Wireframe Button on Chin Right Edge */}
         <mesh
-          position={[0.53, -0.245, 0.02]}
+          position={[0.53, -0.305, 0.024]}
           onClick={(e) => {
             e.stopPropagation();
             onToggleDebug();
@@ -859,43 +885,66 @@ function StudioWorld({
           }}
           onPointerOut={() => handleHover(null)}
         >
-          <boxGeometry args={[0.095, 0.032, 0.014]} />
+          <boxGeometry args={[0.082, 0.024, 0.012]} />
           <meshBasicMaterial color={debugMode ? accentHex : vermilionHex} />
         </mesh>
       </group>
 
-      {/* Secondary Tilted Display (Opens Philosophy & What I Do) */}
+      {/* Tempered-Glass Windows PC Desktop Tower beside the monitor */}
       <group
-        position={[1.14, 1.13, 0.06]}
-        rotation={[0, -0.78, 0]}
+        position={[1.16, 0.968, -0.09]}
+        rotation={[0, -0.36, 0]}
         onClick={(e) => {
           e.stopPropagation();
-          foley.playPaperFlick();
-          onOpenMonitorShowcase('philosophy');
+          foley.playComicPop();
+          onOpenMonitorPC();
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
           handleHover({
             target: 'monitor',
-            label: '[ PHILOSOPHY ]',
-            hint: 'DESIGN / DEVELOP & SERVICES',
+            label: '[ WINDOWS PC TOWER ]',
+            hint: 'BOOT WINDOWS 11 DESKTOP · PROJECTS & GAMES',
             screenX: e.clientX,
             screenY: e.clientY,
           });
         }}
         onPointerOut={() => handleHover(null)}
       >
-        <mesh position={[0, -0.22, -0.04]} material={mats.brushedMetal} castShadow>
-          <boxGeometry args={[0.06, 0.25, 0.04]} />
+        {/* Main Matte Obsidian ATX Case Chassis */}
+        <mesh material={mats.hardware} castShadow receiveShadow>
+          <boxGeometry args={[0.20, 0.39, 0.38]} />
         </mesh>
-        <mesh position={[0, -0.35, 0]} material={mats.brushedMetal} castShadow>
-          <boxGeometry args={[0.24, 0.01, 0.16]} />
+        {/* Recessed Brushed Metal Front Top/Side Bezel Trim */}
+        <mesh position={[0, 0.197, 0.15]} material={mats.brushedMetal}>
+          <boxGeometry args={[0.17, 0.008, 0.06]} />
         </mesh>
-        <mesh material={mats.hardware} castShadow>
-          <boxGeometry args={[0.68, 0.50, 0.03]} />
+        {/* Illuminated Power Button Ring */}
+        <mesh position={[-0.04, 0.203, 0.15]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.008, 0.013, 18]} />
+          <meshBasicMaterial color={accentHex} />
         </mesh>
-        <mesh position={[0, 0, 0.017]} material={mats.screenTimelineMat}>
-          <planeGeometry args={[0.63, 0.45]} />
+        {/* Dark Tinted Tempered Glass Left Window */}
+        <mesh position={[-0.102, 0.006, 0.01]} material={mats.brushedMetal}>
+          <boxGeometry args={[0.008, 0.33, 0.30]} />
+        </mesh>
+        {/* Glowing Interior AIO Cooler / GPU Accent Strip */}
+        <mesh position={[-0.107, 0.06, -0.01]}>
+          <boxGeometry args={[0.004, 0.022, 0.22]} />
+          <meshBasicMaterial color={accentHex} />
+        </mesh>
+        <mesh position={[-0.107, -0.04, 0.02]}>
+          <boxGeometry args={[0.004, 0.016, 0.18]} />
+          <meshBasicMaterial color={vermilionHex} />
+        </mesh>
+        {/* Front Mesh Airflow Dual Fan Halos */}
+        <mesh position={[0, 0.075, 0.192]}>
+          <torusGeometry args={[0.052, 0.004, 10, 28]} />
+          <meshBasicMaterial color={accentHex} />
+        </mesh>
+        <mesh position={[0, -0.065, 0.192]}>
+          <torusGeometry args={[0.052, 0.004, 10, 28]} />
+          <meshBasicMaterial color={accentHex} />
         </mesh>
       </group>
 
@@ -1245,8 +1294,8 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
             }}
           >
             {isMobile
-              ? 'Tap the optical core for archive or monitor for PC games'
-              : 'Click optical core for archive · monitor for PC mini-games'}
+              ? 'Tap the optical core for archive or Windows PC for 3D books & games'
+              : 'Click optical core for archive · Windows PC for 3D project books & games'}
           </div>
         </section>
       )}
@@ -1307,7 +1356,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
 
             <p style={{ fontSize: '0.9rem', lineHeight: 1.52, color: 'var(--ink-body)', margin: 0 }}>
               Interact with objects in the room: the <strong style={{ color: 'var(--ink)' }}>Optical Core</strong> for the archive, the{' '}
-              <strong style={{ color: 'var(--ink)' }}>Monitor</strong> for the PC desktop (2 game folders),{' '}
+              <strong style={{ color: 'var(--ink)' }}>Windows 11 PC</strong> for 3D Project Books &amp; 2 arcade games,{' '}
               <strong style={{ color: 'var(--ink)' }}>Bookshelf</strong> for skills,{' '}
               <strong style={{ color: 'var(--ink)' }}>Lamp</strong> for theme, or{' '}
               <strong style={{ color: 'var(--ink)' }}>Espresso</strong> for a studio quip.

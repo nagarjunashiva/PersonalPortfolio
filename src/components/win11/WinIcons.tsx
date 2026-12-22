@@ -92,3 +92,16 @@ export function WindowsBreakerIcon({ size = 38 }: { size?: number }) {
     </svg>
   );
 }
+
+export function WindowsBooksIcon({ size = 38 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}>
+      <rect x="6" y="7" width="9" height="26" rx="2" fill="#0EA5E9" />
+      <rect x="7.5" y="11" width="6" height="2" rx="1" fill="#E0F2FE" />
+      <rect x="16.5" y="5" width="9" height="28" rx="2" fill="#FF4B2B" />
+      <rect x="18" y="9" width="6" height="2" rx="1" fill="#FEE2E2" />
+      <rect x="27" y="9" width="8" height="24" rx="2" fill="#F59E0B" transform="rotate(-6 31 21)" />
+      <rect x="5" y="33" width="30" height="2.5" rx="1" fill="#64748B" />
+    </svg>
+  );
+}
