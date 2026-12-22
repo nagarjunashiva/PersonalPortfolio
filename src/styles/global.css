@@ -698,3 +698,26 @@ html[data-debug='true'] [data-blueprint]::after {
     gap: 1px;
   }
 }
+
+/* Windows Desktop & File Explorer UI responsiveness */
+.win-folder-item {
+  transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.win-folder-item:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .win-folder-item:hover {
+    background-color: rgba(56, 189, 248, 0.14) !important;
+    border-color: rgba(56, 189, 248, 0.45) !important;
+  }
+}
+
+@media (max-width: 720px) {
+  .win-desktop-rail,
+  .win-explorer-sidebar {
+    display: none !important;
+  }
+}

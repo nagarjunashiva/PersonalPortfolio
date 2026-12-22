@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { HubId, ThemeMode } from '../types/portfolio';
 import { foley } from '../audio/foley';
-import { IconArrowLeft, IconClose } from './Icons';
 
 interface MonitorTerminalModalProps {
   theme: ThemeMode;
@@ -13,6 +12,20 @@ type PcFolderView = 'desktop' | 'dino' | 'breaker';
 
 const DINO_HI_KEY = 'ns_pc_dino_hi_v1';
 const BREAKER_HI_KEY = 'ns_pc_breaker_hi_v1';
+
+const istClockFmt = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+const istDateFmt = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
 
 function readHighScore(key: string): number {
   try {
@@ -28,13 +41,33 @@ function saveHighScore(key: string, val: number): void {
   try {
     localStorage.setItem(key, String(Math.floor(val)));
   } catch {
-    // ignore quota/private mode errors
+    // ignore storage errors
   }
 }
 
+/** Authentic yellow Windows 11 Manila folder vector icon */
+function WindowsFolderIcon({ size = 56 }: { size?: number }) {
+  const gradId = useId();
+  const height = Math.round(size * 0.82);
+  return (
+    <svg width={size} height={height} viewBox="0 0 56 46" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}>
+      <path
+        d="M3 7 C3 4.8 4.8 3 7 3 H20.5 L25.5 8 H49 C51.2 8 53 9.8 53 12 V39 C53 41.2 51.2 43 49 43 H7 C4.8 43 3 41.2 3 39 Z"
+        fill="#D99B16"
+      />
+      <rect x="6" y="10" width="44" height="6" rx="2" fill="#FEF3C7" opacity="0.72" />
+      <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#FDE047" />
+        <stop offset="100%" stopColor="#F59E0B" />
+      </linearGradient>
+      <rect x="3" y="13" width="50" height="30" rx="4" fill={`url(#${gradId})`} />
+      <rect x="4" y="14" width="48" height="1.5" rx="0.75" fill="rgba(255,255,255,0.55)" />
+    </svg>
+  );
+}
+
 /**
- * Folder 01: Offline Browser Dino Runner (60/120fps delta-time HTML5 2D Canvas).
- * Supports Space / Up / Tap to jump and ArrowDown / S / Hold-button to duck.
+ * Folder 1: Classic Chrome/Edge Offline Browser Dino Runner (60/120fps delta-time HTML5 2D Canvas).
  */
 function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -42,11 +75,7 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
   const [hiScore, setHiScore] = useState(() => readHighScore(DINO_HI_KEY));
   const [status, setStatus] = useState<'ready' | 'playing' | 'over'>('ready');
 
-  const controlsRef = useRef({
-    ducking: false,
-    jumpQueued: false,
-  });
-
+  const controlsRef = useRef({ ducking: false, jumpQueued: false });
   const statusRef = useRef<'ready' | 'playing' | 'over'>('ready');
   statusRef.current = status;
 
@@ -96,8 +125,8 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
     if (!ctx) return;
 
     const W = 720;
-    const H = 260;
-    const GROUND_Y = 216;
+    const H = 250;
+    const GROUND_Y = 208;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr;
     canvas.height = H * dpr;
@@ -107,7 +136,7 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
       w: number;
       h: number;
       y: number;
-      kind: 'cactus' | 'drone';
+      kind: 'cactus' | 'ptero';
     }
 
     let rafId = 0;
@@ -115,32 +144,22 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
     let elapsed = 0;
     let runDistance = 0;
     let lastUiScore = -1;
-    let speed = 340;
-    let spawnTimer = 0.7;
+    let speed = 345;
+    let spawnTimer = 0.65;
 
-    const dino = {
-      x: 68,
-      y: GROUND_Y - 44,
-      vy: 0,
-      w: 32,
-      h: 44,
-      grounded: true,
-    };
-
+    const dino = { x: 64, y: GROUND_Y - 44, vy: 0, grounded: true };
     let obstacles: Obstacle[] = [];
-    const clouds: Array<{ x: number; y: number; w: number }> = [
-      { x: 180, y: 54, w: 48 },
-      { x: 430, y: 38, w: 60 },
-      { x: 640, y: 66, w: 42 },
+    const clouds = [
+      { x: 160, y: 46, w: 46 },
+      { x: 420, y: 32, w: 58 },
+      { x: 640, y: 58, w: 40 },
     ];
-    let particles: Array<{ x: number; y: number; vx: number; vy: number; life: number }> = [];
 
     const resetWorld = () => {
       runDistance = 0;
-      speed = 340;
-      spawnTimer = 0.75;
+      speed = 345;
+      spawnTimer = 0.7;
       obstacles = [];
-      particles = [];
       dino.y = GROUND_Y - 44;
       dino.vy = 0;
       dino.grounded = true;
@@ -148,33 +167,30 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
       setScore(0);
     };
 
-    const drawDino = (ink: string, accent: string, cyan: string, isDucking: boolean, dead: boolean) => {
-      ctx.save();
-      const bodyH = isDucking && dino.grounded ? 26 : 44;
-      const bodyW = isDucking && dino.grounded ? 44 : 32;
-      const drawY = isDucking && dino.grounded ? GROUND_Y - bodyH : dino.y;
+    const drawTRex = (ink: string, eyeColor: string, duck: boolean) => {
+      const h = duck && dino.grounded ? 26 : 44;
+      const w = duck && dino.grounded ? 44 : 32;
+      const y = duck && dino.grounded ? GROUND_Y - h : dino.y;
 
-      // Tail + body silhouette
       ctx.fillStyle = ink;
-      ctx.fillRect(dino.x, drawY + 6, bodyW - 6, bodyH - 12);
-      // Head / snout block
-      ctx.fillRect(dino.x + bodyW - 18, drawY, 20, 18);
-      // Dorsal crest accent
-      ctx.fillStyle = dead ? accent : cyan;
-      ctx.fillRect(dino.x + 2, drawY + 2, 5, 10);
+      // Torso + tail
+      ctx.fillRect(dino.x, y + 8, w - 6, h - 14);
+      ctx.fillRect(dino.x - 6, y + 12, 8, 12);
+      // Head
+      ctx.fillRect(dino.x + w - 18, y, 20, 18);
+      // Tiny arm
+      ctx.fillRect(dino.x + w - 8, y + 20, 8, 4);
       // Eye
-      ctx.fillStyle = isDayRef.current ? '#F3F0E8' : '#07080B';
-      ctx.fillRect(dino.x + bodyW - 9, drawY + 5, 4, 4);
-
-      // Stepping legs
+      ctx.fillStyle = eyeColor;
+      ctx.fillRect(dino.x + w - 11, y + 4, 4, 4);
+      // Alternating legs
       ctx.fillStyle = ink;
-      const stride = !dino.grounded ? 0 : Math.floor(elapsed * 14) % 2;
-      ctx.fillRect(dino.x + 6, drawY + bodyH - 10, 6, stride === 0 ? 10 : 5);
-      ctx.fillRect(dino.x + bodyW - 14, drawY + bodyH - 10, 6, stride === 1 ? 10 : 5);
-      ctx.restore();
+      const step = !dino.grounded ? 0 : Math.floor(elapsed * 14) % 2;
+      ctx.fillRect(dino.x + 6, y + h - 8, 5, step === 0 ? 8 : 4);
+      ctx.fillRect(dino.x + w - 15, y + h - 8, 5, step === 1 ? 8 : 4);
     };
 
-    let prevStatus: 'ready' | 'playing' | 'over' = statusRef.current;
+    let prevStatus = statusRef.current;
 
     const tick = (now: number) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -187,16 +203,14 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
       prevStatus = curStatus;
 
       const day = isDayRef.current;
-      const bg = day ? '#EDE8DC' : '#090B10';
-      const ink = day ? '#111318' : '#F2EFE9';
-      const muted = day ? '#5C6170' : '#7E869A';
-      const vermilion = '#FF3B1D';
-      const cyan = day ? '#1B5CFF' : '#38F2FF';
+      const bg = day ? '#FFFFFF' : '#202124';
+      const ink = day ? '#535353' : '#ACACAC';
+      const muted = day ? '#757575' : '#80868B';
 
       if (curStatus === 'playing') {
         elapsed += dt;
-        speed = Math.min(720, speed + dt * 11);
-        runDistance += speed * dt * 0.035;
+        speed = Math.min(730, speed + dt * 11);
+        runDistance += speed * dt * 0.036;
         const intScore = Math.floor(runDistance);
         if (intScore !== lastUiScore) {
           lastUiScore = intScore;
@@ -210,26 +224,15 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
           }
         }
 
-        // Jump input
         if (controlsRef.current.jumpQueued) {
           controlsRef.current.jumpQueued = false;
           if (dino.grounded) {
             dino.vy = -575;
             dino.grounded = false;
             foley.playMechanicalClick();
-            for (let p = 0; p < 5; p++) {
-              particles.push({
-                x: dino.x + 12,
-                y: GROUND_Y - 2,
-                vx: -40 - Math.random() * 80,
-                vy: -20 - Math.random() * 65,
-                life: 0.35,
-              });
-            }
           }
         }
 
-        // Gravity & fast-fall ducking
         const gravity = controlsRef.current.ducking && !dino.grounded ? 2900 : 1720;
         dino.vy += gravity * dt;
         dino.y += dino.vy * dt;
@@ -239,57 +242,52 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
           dino.grounded = true;
         }
 
-        // Cloud parallax
         for (const c of clouds) {
           c.x -= speed * 0.14 * dt;
           if (c.x + c.w < 0) {
-            c.x = W + 20 + Math.random() * 80;
-            c.y = 32 + Math.random() * 58;
+            c.x = W + 24 + Math.random() * 80;
+            c.y = 28 + Math.random() * 54;
           }
         }
 
-        // Spawn cacti / data drones
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
-          const spawnDrone = intScore > 160 && Math.random() < 0.32;
-          if (spawnDrone) {
-            const highAltitude = Math.random() < 0.6;
+          const ptero = intScore > 160 && Math.random() < 0.32;
+          if (ptero) {
             obstacles.push({
               x: W + 20,
               w: 34,
               h: 20,
-              y: highAltitude ? GROUND_Y - 56 : GROUND_Y - 30,
-              kind: 'drone',
+              y: Math.random() < 0.6 ? GROUND_Y - 56 : GROUND_Y - 28,
+              kind: 'ptero',
             });
           } else {
             const cluster = Math.random() < 0.42;
             const oh = cluster ? 38 : 30 + Math.floor(Math.random() * 14);
-            const ow = cluster ? 34 : 20;
             obstacles.push({
               x: W + 20,
-              w: ow,
+              w: cluster ? 34 : 18,
               h: oh,
               y: GROUND_Y - oh,
               kind: 'cactus',
             });
           }
-          const minGap = Math.max(0.58, 1.35 - (speed - 340) / 760);
+          const minGap = Math.max(0.58, 1.35 - (speed - 345) / 760);
           spawnTimer = minGap + Math.random() * 0.65;
         }
 
-        // Obstacle movement & forgiving hitbox check
         const isDuck = controlsRef.current.ducking && dino.grounded;
         const dinoBox = {
-          x: dino.x + 6,
+          x: dino.x + 5,
           y: (isDuck ? GROUND_Y - 26 : dino.y) + 5,
-          w: (isDuck ? 44 : 32) - 12,
-          h: (isDuck ? 26 : 44) - 10,
+          w: (isDuck ? 44 : 32) - 10,
+          h: (isDuck ? 26 : 44) - 9,
         };
 
         for (let i = obstacles.length - 1; i >= 0; i--) {
           const ob = obstacles[i];
           ob.x -= speed * dt;
-          if (ob.x + ob.w < -20) {
+          if (ob.x + ob.w < -24) {
             obstacles.splice(i, 1);
             continue;
           }
@@ -305,89 +303,62 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
             break;
           }
         }
-
-        // Particles update
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const pt = particles[i];
-          pt.x += pt.vx * dt;
-          pt.y += pt.vy * dt;
-          pt.life -= dt;
-          if (pt.life <= 0) particles.splice(i, 1);
-        }
       }
 
-      // Draw frame
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Subtle architectural blueprint horizon grid lines
-      ctx.strokeStyle = day ? 'rgba(17,19,24,0.08)' : 'rgba(242,239,233,0.06)';
-      ctx.lineWidth = 1;
+      // Subtle classic cloud silhouettes
+      ctx.fillStyle = day ? '#E5E7EB' : '#35373C';
       for (const c of clouds) {
-        ctx.strokeRect(c.x, c.y, c.w, 12);
+        ctx.fillRect(c.x, c.y, c.w, 10);
+        ctx.fillRect(c.x + 10, c.y - 6, c.w * 0.55, 8);
       }
 
-      // Horizon track + scrolling dashes
+      // Ground horizon + pebbles
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(0, GROUND_Y);
       ctx.lineTo(W, GROUND_Y);
       ctx.stroke();
 
       ctx.fillStyle = muted;
-      const dashOffset = Math.floor((runDistance * 22) % 44);
-      for (let x = -dashOffset; x < W; x += 44) {
-        ctx.fillRect(x, GROUND_Y + 8, 16, 2);
+      const offset = Math.floor((runDistance * 22) % 44);
+      for (let x = -offset; x < W; x += 44) {
+        ctx.fillRect(x, GROUND_Y + 7, 14, 2);
       }
 
-      // Draw obstacles
+      // Obstacles
+      ctx.fillStyle = ink;
       for (const ob of obstacles) {
         if (ob.kind === 'cactus') {
-          ctx.fillStyle = vermilion;
           ctx.fillRect(ob.x + Math.floor(ob.w * 0.34), ob.y, Math.floor(ob.w * 0.32), ob.h);
-          ctx.fillRect(ob.x, ob.y + 8, ob.w, 6);
+          ctx.fillRect(ob.x, ob.y + 8, ob.w, 5);
           ctx.fillRect(ob.x, ob.y + 2, 5, 10);
           ctx.fillRect(ob.x + ob.w - 5, ob.y + 4, 5, 10);
         } else {
-          // Winged drone
           const flap = Math.floor(now / 120) % 2 === 0;
-          ctx.fillStyle = cyan;
-          ctx.fillRect(ob.x + 6, ob.y + 6, 22, 10);
-          ctx.fillRect(ob.x + 12, flap ? ob.y : ob.y + 12, 10, 6);
-          ctx.fillStyle = ink;
-          ctx.fillRect(ob.x, ob.y + 8, 6, 6);
+          ctx.fillRect(ob.x + 6, ob.y + 6, 22, 8);
+          ctx.fillRect(ob.x + 12, flap ? ob.y : ob.y + 11, 10, 6);
+          ctx.fillRect(ob.x, ob.y + 7, 6, 5);
         }
       }
 
-      // Dust particles
-      ctx.fillStyle = muted;
-      for (const pt of particles) {
-        ctx.globalAlpha = Math.max(0, pt.life * 2.5);
-        ctx.fillRect(pt.x, pt.y, 4, 4);
-      }
-      ctx.globalAlpha = 1;
+      drawTRex(ink, bg, controlsRef.current.ducking);
 
-      drawDino(ink, vermilion, cyan, controlsRef.current.ducking, curStatus === 'over');
-
-      // Ready / Game Over crisp Canvas overlay
       if (curStatus !== 'playing') {
-        ctx.fillStyle = day ? 'rgba(237,232,220,0.72)' : 'rgba(9,11,16,0.72)';
-        ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = ink;
-        ctx.font = 'bold 18px monospace';
+        ctx.font = '600 14px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(
           curStatus === 'ready'
-            ? 'ERR_INTERNET_DISCONNECTED // PRESS SPACE OR TAP TO JUMP'
-            : `SYSTEM CRASHED AT ${String(Math.floor(runDistance)).padStart(5, '0')} // TAP TO RETRY`,
+            ? 'Press Space or tap to play'
+            : `Game Over  ·  Score ${String(Math.floor(runDistance)).padStart(5, '0')}  ·  Tap to restart`,
           W / 2,
-          H / 2 - 4
+          96
         );
-        ctx.fillStyle = muted;
-        ctx.font = '12px monospace';
-        ctx.fillText('JUMP: SPACE / UP / TAP   ·   DUCK: DOWN / HOLD BUTTON', W / 2, H / 2 + 22);
       }
 
       rafId = window.requestAnimationFrame(tick);
@@ -397,8 +368,12 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
     return () => window.cancelAnimationFrame(rafId);
   }, []);
 
+  const surfaceText = isDaylight ? '#202124' : '#E8EAED';
+  const surfaceMuted = isDaylight ? '#5F6368' : '#9AA0A6';
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>
+      {/* Fake Browser Offline Header mirroring Chrome chrome://dino */}
       <div
         style={{
           display: 'flex',
@@ -406,16 +381,20 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '8px',
-          fontFamily: 'var(--font-mono)',
-          fontSize: '0.78rem',
+          padding: '8px 12px',
+          borderRadius: '6px',
+          backgroundColor: isDaylight ? '#F1F3F4' : '#292A2D',
+          fontSize: '0.8rem',
+          color: surfaceText,
         }}
       >
-        <span style={{ color: 'var(--accent-vermilion)', fontWeight: 700 }}>
-          01_OFFLINE_DINO.EXE · {status === 'playing' ? 'RUNNING 60FPS' : status === 'over' ? 'GAME OVER' : 'STANDBY'}
-        </span>
-        <div style={{ display: 'flex', gap: '14px', fontVariantNumeric: 'tabular-nums' }}>
-          <span style={{ color: 'var(--ink-muted)' }}>HI {String(hiScore).padStart(5, '0')}</span>
-          <span style={{ color: 'var(--ink)', fontWeight: 700 }}>{String(score).padStart(5, '0')}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ color: surfaceMuted }}>chrome://dino</span>
+          <span style={{ fontSize: '0.72rem', color: surfaceMuted }}>· ERR_INTERNET_DISCONNECTED</span>
+        </div>
+        <div style={{ display: 'flex', gap: '14px', fontFamily: 'monospace', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ color: surfaceMuted }}>HI {String(hiScore).padStart(5, '0')}</span>
+          <span>{String(score).padStart(5, '0')}</span>
         </div>
       </div>
 
@@ -425,61 +404,77 @@ function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
           e.preventDefault();
           triggerJump();
         }}
-        aria-label="Offline Dino Runner Canvas Game — Tap or press Space to jump"
+        aria-label="Chrome Offline Dino Game Canvas"
         style={{
           width: '100%',
-          aspectRatio: '720 / 260',
+          aspectRatio: '720 / 250',
           borderRadius: '6px',
-          border: '1px solid var(--panel-stroke)',
+          border: `1px solid ${isDaylight ? '#DADCE0' : '#3C4043'}`,
           cursor: 'pointer',
           touchAction: 'manipulation',
           display: 'block',
         }}
       />
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-        <div style={{ display: 'flex', gap: '8px', flex: '1 1 auto' }}>
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              triggerJump();
-            }}
-            className="comic-btn comic-btn-accent"
-            style={{ minHeight: '44px', flex: 1 }}
-          >
-            {status === 'playing' ? 'JUMP [SPACE / TAP]' : status === 'over' ? 'RETRY RUN' : 'START DINO RUN'}
-          </button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            triggerJump();
+          }}
+          style={{
+            minHeight: '42px',
+            flex: '1 1 180px',
+            padding: '0 16px',
+            borderRadius: '6px',
+            border: 'none',
+            backgroundColor: '#0078D4',
+            color: '#FFFFFF',
+            fontWeight: 600,
+            fontSize: '0.86rem',
+            cursor: 'pointer',
+          }}
+        >
+          {status === 'playing' ? 'Jump (Space / Tap)' : status === 'over' ? 'Restart Dino Run' : 'Start Dino Run'}
+        </button>
 
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              controlsRef.current.ducking = true;
-            }}
-            onPointerUp={() => {
-              controlsRef.current.ducking = false;
-            }}
-            onPointerLeave={() => {
-              controlsRef.current.ducking = false;
-            }}
-            onPointerCancel={() => {
-              controlsRef.current.ducking = false;
-            }}
-            className="hud-pill"
-            style={{ minHeight: '44px', padding: '0 16px' }}
-          >
-            DUCK [DOWN]
-          </button>
-        </div>
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            controlsRef.current.ducking = true;
+          }}
+          onPointerUp={() => {
+            controlsRef.current.ducking = false;
+          }}
+          onPointerLeave={() => {
+            controlsRef.current.ducking = false;
+          }}
+          onPointerCancel={() => {
+            controlsRef.current.ducking = false;
+          }}
+          style={{
+            minHeight: '42px',
+            padding: '0 18px',
+            borderRadius: '6px',
+            border: `1px solid ${isDaylight ? '#D1D5DB' : '#40444B'}`,
+            backgroundColor: isDaylight ? '#F3F4F6' : '#2D3036',
+            color: surfaceText,
+            fontWeight: 600,
+            fontSize: '0.84rem',
+            cursor: 'pointer',
+          }}
+        >
+          Duck (Down)
+        </button>
       </div>
     </div>
   );
 }
 
 /**
- * Folder 02: Atelier Block Breaker 2D (60/120fps delta-time HTML5 2D Canvas).
- * Supports touch/mouse pointer X drag, Left/Right arrows, and Space launch.
+ * Folder 2: Block Breaker 2D Windows App Game (60/120fps delta-time HTML5 2D Canvas).
  */
 function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -501,14 +496,12 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
     left: false,
     right: false,
     pointerX: null as number | null,
-    launchQueued: false,
   });
 
   const handleLaunch = useCallback(() => {
     if (statusRef.current !== 'playing') {
       foley.playComicPop();
       setStatus('playing');
-      inputRef.current.launchQueued = true;
     }
   }, []);
 
@@ -546,7 +539,7 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
     if (!ctx) return;
 
     const W = 720;
-    const H = 310;
+    const H = 290;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr;
     canvas.height = H * dpr;
@@ -557,9 +550,10 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
       w: number;
       h: number;
       alive: boolean;
-      accent: 'vermilion' | 'cyan';
+      color: string;
     }
 
+    const rowColors = ['#0078D4', '#38BDF8', '#F59E0B', '#EF4444'];
     const PADDLE_W = 104;
     const PADDLE_H = 12;
     const PADDLE_Y = H - 24;
@@ -569,7 +563,6 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
     let curScore = 0;
     let curLives = 3;
     let bricks: Brick[] = [];
-    let sparks: Array<{ x: number; y: number; vx: number; vy: number; life: number; color: string }> = [];
 
     const buildBricks = () => {
       const rows = 4;
@@ -583,11 +576,11 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
         for (let c = 0; c < cols; c++) {
           next.push({
             x: offsetX + c * (brickW + pad),
-            y: 34 + r * (brickH + 8),
+            y: 30 + r * (brickH + 8),
             w: brickW,
             h: brickH,
             alive: true,
-            accent: (r + c) % 2 === 0 ? 'vermilion' : 'cyan',
+            color: rowColors[r % rowColors.length],
           });
         }
       }
@@ -607,14 +600,13 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
       ball.y = PADDLE_Y - ball.r - 2;
       ball.vx = (Math.random() < 0.5 ? -1 : 1) * 245;
       ball.vy = -290;
-      sparks = [];
     };
 
     buildBricks();
 
     let rafId = 0;
     let lastTime = performance.now();
-    let prevStatus: 'ready' | 'playing' | 'won' | 'over' = statusRef.current;
+    let prevStatus = statusRef.current;
 
     const tick = (now: number) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -627,13 +619,10 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
       prevStatus = curStatus;
 
       const day = isDayRef.current;
-      const bg = day ? '#EDE8DC' : '#090B10';
-      const ink = day ? '#111318' : '#F2EFE9';
-      const muted = day ? '#5C6170' : '#7E869A';
-      const vermilion = '#FF3B1D';
-      const cyan = day ? '#1B5CFF' : '#38F2FF';
+      const bg = day ? '#F8FAFC' : '#181A1F';
+      const ink = day ? '#0F172A' : '#F8FAFC';
+      const muted = day ? '#64748B' : '#94A3B8';
 
-      // Paddle always tracks input cleanly even before launch
       if (inputRef.current.pointerX !== null) {
         paddle.x = Math.max(8, Math.min(W - PADDLE_W - 8, inputRef.current.pointerX - PADDLE_W / 2));
       } else {
@@ -646,7 +635,6 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
         ball.x += ball.vx * dt;
         ball.y += ball.vy * dt;
 
-        // Walls
         if (ball.x - ball.r <= 6) {
           ball.x = 6 + ball.r;
           ball.vx = Math.abs(ball.vx);
@@ -662,7 +650,6 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
           foley.playMechanicalClick();
         }
 
-        // Paddle bounce
         if (
           ball.vy > 0 &&
           ball.y + ball.r >= PADDLE_Y &&
@@ -677,7 +664,6 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
           foley.playMechanicalClick();
         }
 
-        // Brick collisions
         let remaining = 0;
         for (const b of bricks) {
           if (!b.alive) continue;
@@ -698,16 +684,6 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
               setHiScore(curScore);
             }
             foley.playComicPop();
-            for (let s = 0; s < 5; s++) {
-              sparks.push({
-                x: b.x + b.w / 2,
-                y: b.y + b.h / 2,
-                vx: (Math.random() - 0.5) * 180,
-                vy: (Math.random() - 0.5) * 180,
-                life: 0.35,
-                color: b.accent === 'cyan' ? cyan : vermilion,
-              });
-            }
             break;
           }
         }
@@ -717,7 +693,6 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
           setStatus('won');
         }
 
-        // Bottom drain
         if (ball.y - ball.r > H) {
           curLives -= 1;
           setLives(curLives);
@@ -735,66 +710,44 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
         ball.y = PADDLE_Y - ball.r - 2;
       }
 
-      for (let i = sparks.length - 1; i >= 0; i--) {
-        const sp = sparks[i];
-        sp.x += sp.vx * dt;
-        sp.y += sp.vy * dt;
-        sp.life -= dt;
-        if (sp.life <= 0) sparks.splice(i, 1);
-      }
-
-      // Draw frame
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Bricks
       for (const b of bricks) {
         if (!b.alive) continue;
-        ctx.fillStyle = b.accent === 'cyan' ? cyan : vermilion;
-        ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.strokeStyle = bg;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, b.w, b.h, 3);
+        ctx.fill();
       }
 
-      // Sparks
-      for (const sp of sparks) {
-        ctx.fillStyle = sp.color;
-        ctx.globalAlpha = Math.max(0, sp.life * 2.4);
-        ctx.fillRect(sp.x, sp.y, 4, 4);
-      }
-      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#0078D4';
+      ctx.beginPath();
+      ctx.roundRect(paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H, 5);
+      ctx.fill();
 
-      // Paddle & Ball
-      ctx.fillStyle = ink;
-      ctx.fillRect(paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H);
-      ctx.fillStyle = cyan;
-      ctx.fillRect(paddle.x + PADDLE_W * 0.35, PADDLE_Y, PADDLE_W * 0.3, 3);
-
-      ctx.fillStyle = vermilion;
+      ctx.fillStyle = '#F59E0B';
       ctx.beginPath();
       ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
       ctx.fill();
 
       if (curStatus !== 'playing') {
-        ctx.fillStyle = day ? 'rgba(237,232,220,0.68)' : 'rgba(9,11,16,0.68)';
-        ctx.fillRect(0, 142, W, 86);
         ctx.fillStyle = ink;
-        ctx.font = 'bold 17px monospace';
+        ctx.font = '600 15px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(
           curStatus === 'won'
-            ? `SECTOR CLEARED · SCORE ${curScore} // TAP TO PLAY AGAIN`
+            ? `You cleared every block! Score: ${curScore}`
             : curStatus === 'over'
-              ? `SIGNAL LOST · SCORE ${curScore} // TAP TO RESTART`
-              : 'ATELIER BREAKER // DRAG PADDLE OR TAP CANVAS TO LAUNCH',
+              ? `Game Over · Score: ${curScore} · Tap to play again`
+              : 'Drag paddle or use Left/Right arrows · Tap to launch',
           W / 2,
-          178
+          172
         );
         ctx.fillStyle = muted;
-        ctx.font = '12px monospace';
-        ctx.fillText('DESKTOP: MOUSE / ARROWS + SPACE   ·   MOBILE: SLIDE FINGER', W / 2, 204);
+        ctx.font = '12px system-ui, -apple-system, sans-serif';
+        ctx.fillText('Windows Mini-Arcade · 60fps Canvas', W / 2, 196);
       }
 
       rafId = window.requestAnimationFrame(tick);
@@ -813,7 +766,7 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>
       <div
         style={{
           display: 'flex',
@@ -821,16 +774,17 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '8px',
-          fontFamily: 'var(--font-mono)',
-          fontSize: '0.78rem',
+          padding: '8px 12px',
+          borderRadius: '6px',
+          backgroundColor: isDaylight ? '#F1F5F9' : '#262930',
+          fontSize: '0.82rem',
+          color: isDaylight ? '#0F172A' : '#F8FAFC',
         }}
       >
-        <span style={{ color: 'var(--accent-cyan)', fontWeight: 700 }}>
-          02_ATELIER_BREAKER.EXE · LIVES {lives}
-        </span>
-        <div style={{ display: 'flex', gap: '14px', fontVariantNumeric: 'tabular-nums' }}>
-          <span style={{ color: 'var(--ink-muted)' }}>HI {String(hiScore).padStart(4, '0')}</span>
-          <span style={{ color: 'var(--ink)', fontWeight: 700 }}>{String(score).padStart(4, '0')}</span>
+        <span style={{ fontWeight: 600 }}>Block Breaker 2D · Lives: {lives}</span>
+        <div style={{ display: 'flex', gap: '14px', fontFamily: 'monospace', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ opacity: 0.65 }}>HI {String(hiScore).padStart(4, '0')}</span>
+          <span>{String(score).padStart(4, '0')}</span>
         </div>
       </div>
 
@@ -843,12 +797,12 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
         onPointerMove={(e) => {
           updatePointerX(e.clientX);
         }}
-        aria-label="Atelier Block Breaker 2D Canvas Game — Drag finger or move mouse to steer paddle"
+        aria-label="Block Breaker 2D Canvas Game"
         style={{
           width: '100%',
-          aspectRatio: '720 / 310',
+          aspectRatio: '720 / 290',
           borderRadius: '6px',
-          border: '1px solid var(--panel-stroke)',
+          border: `1px solid ${isDaylight ? '#CBD5E1' : '#334155'}`,
           cursor: 'ew-resize',
           touchAction: 'none',
           display: 'block',
@@ -858,19 +812,26 @@ function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
       <button
         type="button"
         onClick={handleLaunch}
-        className="comic-btn comic-btn-cyan"
-        style={{ minHeight: '44px' }}
+        style={{
+          minHeight: '42px',
+          borderRadius: '6px',
+          border: 'none',
+          backgroundColor: '#0078D4',
+          color: '#FFFFFF',
+          fontWeight: 600,
+          fontSize: '0.86rem',
+          cursor: 'pointer',
+        }}
       >
-        {status === 'playing' ? 'SLIDE CANVAS OR USE ARROW KEYS' : status === 'over' || status === 'won' ? 'PLAY AGAIN' : 'LAUNCH BALL'}
+        {status === 'playing' ? 'Slide canvas or use Left / Right keys' : status === 'over' || status === 'won' ? 'Play Again' : 'Launch Ball'}
       </button>
     </div>
   );
 }
 
 /**
- * Diegetic Workstation Monitor OS Modal ("PC mode") opened when clicking/tapping
- * the 3D Ultrawide Workstation Monitor in the room.
- * Hosts two interactive folders containing two playable 60fps 2D Canvas mini-games.
+ * Authentic Windows 11 Desktop & Classic File Explorer PC Window.
+ * Opened from the 3D Monitor on Home. Displays normal Windows yellow folders for 2 playable 2D games.
  */
 export function MonitorTerminalModal({
   theme,
@@ -878,7 +839,13 @@ export function MonitorTerminalModal({
   onOpenArchive,
 }: MonitorTerminalModalProps) {
   const [folderView, setFolderView] = useState<PcFolderView>('desktop');
+  const [now, setNow] = useState(() => new Date());
   const isDaylight = theme === 'daylight';
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 10000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -898,261 +865,573 @@ export function MonitorTerminalModal({
   const dinoHi = readHighScore(DINO_HI_KEY);
   const breakerHi = readHighScore(BREAKER_HI_KEY);
 
+  const wallpaperBg = isDaylight
+    ? 'radial-gradient(circle at 62% 42%, rgba(96, 165, 250, 0.72) 0%, rgba(147, 197, 253, 0.42) 32%, rgba(219, 234, 254, 0.92) 72%, #BFDBFE 100%)'
+    : 'radial-gradient(circle at 64% 40%, rgba(56, 189, 248, 0.34) 0%, rgba(37, 99, 235, 0.36) 28%, rgba(15, 23, 42, 0.92) 68%, #070E1F 100%)';
+
+  const winSurface = isDaylight ? '#FFFFFF' : '#1F2024';
+  const winChrome = isDaylight ? '#F3F4F6' : '#2B2D32';
+  const winSidebar = isDaylight ? '#F8FAFC' : '#24262B';
+  const winBorder = isDaylight ? '#E2E8F0' : '#3A3D45';
+  const winInk = isDaylight ? '#111827' : '#F3F4F6';
+  const winMuted = isDaylight ? '#6B7280' : '#9CA3AF';
+
+  const pathLabel =
+    folderView === 'desktop'
+      ? 'This PC  >  Desktop  >  Games'
+      : folderView === 'dino'
+        ? 'This PC  >  Desktop  >  Games  >  Dino Runner (Offline)'
+        : 'This PC  >  Desktop  >  Games  >  Block Breaker 2D';
+
+  const windowTitle =
+    folderView === 'desktop'
+      ? 'Games — File Explorer'
+      : folderView === 'dino'
+        ? 'Dino Runner — Offline Browser'
+        : 'Block Breaker 2D';
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Atelier Workstation PC Monitor Desktop"
+      aria-label="Windows Desktop File Explorer — Games"
       onClick={onClose}
       style={{
         position: 'fixed',
         inset: 0,
         zIndex: 86,
-        backgroundColor: 'rgba(7, 8, 11, 0.84)',
+        backgroundColor: 'rgba(6, 8, 12, 0.82)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding:
-          'max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left))',
+          'max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left))',
+        fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
       }}
     >
+      {/* Realistic Monitor Bezel Housing Full Windows 11 Desktop Screen */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="comic-panel"
         style={{
-          width: 'min(820px, 100%)',
-          maxHeight: '92dvh',
-          overflowY: 'auto',
-          overscrollBehavior: 'contain',
-          backgroundColor: 'var(--bg-void)',
-          borderColor: 'var(--accent-cyan)',
+          position: 'relative',
+          width: 'min(980px, 100%)',
+          height: 'min(660px, 90dvh)',
+          borderRadius: '10px',
+          border: '6px solid #14161B',
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.65)',
+          overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
+          background: wallpaperBg,
+          backgroundColor: isDaylight ? '#DBEAFE' : '#081022',
         }}
       >
-        {/* Monitor OS Window Chrome Header */}
-        <header
+        {/* Decorative Subtle Windows Bloom Ribbons on Wallpaper */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 980 620"
+          preserveAspectRatio="xMidYMid slice"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', opacity: isDaylight ? 0.55 : 0.72 }}
+        >
+          <ellipse cx="620" cy="270" rx="260" ry="150" transform="rotate(-24 620 270)" fill={isDaylight ? '#3B82F6' : '#1D4ED8'} opacity="0.32" />
+          <ellipse cx="520" cy="300" rx="230" ry="130" transform="rotate(26 520 300)" fill="#38BDF8" opacity="0.24" />
+          <ellipse cx="690" cy="320" rx="190" ry="115" transform="rotate(52 690 320)" fill="#60A5FA" opacity="0.2" />
+        </svg>
+
+        {/* Desktop Area (Left Desktop Icons + Centered Windows File Explorer Window) */}
+        <div
           style={{
+            position: 'relative',
+            zIndex: 1,
+            flex: 1,
+            minHeight: 0,
+            padding: 'clamp(10px, 2vw, 22px)',
             display: 'flex',
-            flexWrap: 'wrap',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            padding: '12px 16px',
-            backgroundColor: 'var(--bg-paper)',
-            borderBottom: '1px solid var(--panel-stroke)',
+            justifyContent: 'center',
+            gap: '16px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <span
-              style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '9999px',
-                backgroundColor: 'var(--accent-vermilion)',
-                display: 'inline-block',
-              }}
-            />
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                color: 'var(--ink)',
-              }}
-            >
-              ATELIER_OS // ~/Desktop/{folderView === 'desktop' ? 'arcade' : folderView === 'dino' ? '01_offline_dino' : '02_atelier_breaker'}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            {folderView !== 'desktop' && (
-              <button
-                type="button"
-                onClick={() => {
-                  foley.playPaperFlick();
-                  setFolderView('desktop');
-                }}
-                className="hud-pill"
-                style={{ minHeight: '36px', padding: '0 12px' }}
-              >
-                <IconArrowLeft width={13} height={13} />
-                <span>Folders</span>
-              </button>
-            )}
-
+          {/* Left Desktop Shortcuts Strip (hidden on narrow mobile < 720px so Explorer fits cleanly) */}
+          <div
+            className="win-desktop-rail"
+            style={{
+              alignSelf: 'flex-start',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+              width: '78px',
+              flexShrink: 0,
+            }}
+          >
             <button
               type="button"
               onClick={() => {
                 foley.playMechanicalClick();
-                onClose();
+                setFolderView('desktop');
               }}
-              className="hud-pill"
-              aria-label="Power off workstation monitor"
-              style={{ minHeight: '36px', padding: '0 12px' }}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: isDaylight ? '#0F172A' : '#F8FAFC',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '4px',
+                cursor: 'pointer',
+                fontSize: '0.68rem',
+                textShadow: isDaylight ? 'none' : '0 1px 3px rgba(0,0,0,0.8)',
+              }}
             >
-              <IconClose width={13} height={13} />
-              <span>Close PC</span>
+              <WindowsFolderIcon size={38} />
+              <span>Games</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                foley.playPaperFlick();
+                onClose();
+                onOpenArchive('projects');
+              }}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: isDaylight ? '#0F172A' : '#F8FAFC',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '4px',
+                cursor: 'pointer',
+                fontSize: '0.68rem',
+                textShadow: isDaylight ? 'none' : '0 1px 3px rgba(0,0,0,0.8)',
+              }}
+            >
+              <WindowsFolderIcon size={38} />
+              <span>Projects</span>
             </button>
           </div>
-        </header>
 
-        {/* Monitor Screen Body */}
-        <div style={{ padding: 'clamp(16px, 2.5vw, 24px)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          {folderView === 'desktop' ? (
-            <>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-vermilion)' }}>
-                  LOCAL ARCADE DIRECTORY · NO_SIGNAL PLAYGROUND
+          {/* Authentic Windows 11 File Explorer Window */}
+          <div
+            style={{
+              width: 'min(780px, 100%)',
+              maxHeight: '100%',
+              borderRadius: '8px',
+              border: `1px solid ${winBorder}`,
+              backgroundColor: winSurface,
+              color: winInk,
+              boxShadow: '0 18px 42px rgba(0, 0, 0, 0.42)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+          >
+            {/* Title Bar with Tab & Window Caption Controls */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: winChrome,
+                borderBottom: `1px solid ${winBorder}`,
+                paddingLeft: '10px',
+                height: '38px',
+                flexShrink: 0,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <WindowsFolderIcon size={20} />
+                <span
+                  style={{
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {windowTitle}
                 </span>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'clamp(1.45rem, 3vw, 1.95rem)', lineHeight: 1.06 }}>
-                  Workstation Folders
-                </h2>
-                <p style={{ fontSize: '0.9rem', color: 'var(--ink-body)', lineHeight: 1.5 }}>
-                  Open a folder below to launch an offline-style 2D canvas mini-game on keyboard or touch screen.
-                </p>
               </div>
 
-              {/* Two Interactive PC Desktop Game Folders */}
-              <div
+              <div style={{ display: 'flex', alignItems: 'stretch', height: '100%', flexShrink: 0 }}>
+                {folderView !== 'desktop' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      foley.playMechanicalClick();
+                      setFolderView('desktop');
+                    }}
+                    style={{
+                      border: 'none',
+                      borderLeft: `1px solid ${winBorder}`,
+                      background: 'transparent',
+                      color: winInk,
+                      padding: '0 12px',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    &lt;- Folders
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Minimize monitor window"
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: winInk,
+                    width: '40px',
+                    fontSize: '0.85rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  —
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close File Explorer window"
+                  style={{
+                    border: 'none',
+                    background: '#C42B1C',
+                    color: '#FFFFFF',
+                    width: '44px',
+                    fontSize: '0.9rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {/* Explorer Toolbar & Breadcrumb Path Strip */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 12px',
+                backgroundColor: winSurface,
+                borderBottom: `1px solid ${winBorder}`,
+                flexShrink: 0,
+              }}
+            >
+              <button
+                type="button"
+                disabled={folderView === 'desktop'}
+                onClick={() => {
+                  foley.playMechanicalClick();
+                  setFolderView('desktop');
+                }}
+                aria-label="Back to Games folder"
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                  gap: '14px',
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '4px',
+                  border: `1px solid ${winBorder}`,
+                  background: 'transparent',
+                  color: folderView === 'desktop' ? winMuted : winInk,
+                  cursor: folderView === 'desktop' ? 'default' : 'pointer',
+                  flexShrink: 0,
                 }}
               >
-                {/* Folder 01: Offline Dino */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    foley.playComicPop();
-                    setFolderView('dino');
-                  }}
-                  className="comic-panel"
-                  style={{
-                    padding: '18px',
-                    textAlign: 'left',
-                    backgroundColor: 'var(--bg-paper)',
-                    borderColor: 'var(--panel-stroke)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    {/* Vector Graphic-Novel Folder Icon */}
-                    <svg width="46" height="38" viewBox="0 0 46 38" aria-hidden="true">
-                      <path d="M2 6 L16 6 L20 11 L44 11 L44 35 L2 35 Z" fill="var(--bg-void)" stroke="var(--accent-vermilion)" strokeWidth="1.8" />
-                      <rect x="20" y="18" width="12" height="10" fill="var(--accent-cyan)" opacity="0.85" />
-                      <rect x="26" y="15" width="8" height="6" fill="var(--accent-vermilion)" />
-                    </svg>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--accent-vermilion)', fontWeight: 700 }}>
-                      HI {String(dinoHi).padStart(5, '0')}
-                    </span>
-                  </div>
+                ←
+              </button>
 
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--ink-muted)' }}>
-                      FOLDER 01 · DINO.EXE
-                    </div>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.22rem', marginTop: '3px', color: 'var(--ink)' }}>
-                      01_offline_dino/
-                    </h3>
-                    <p style={{ fontSize: '0.84rem', color: 'var(--ink-body)', marginTop: '6px', lineHeight: 1.45 }}>
-                      Offline browser runner — leap over glitch cacti &amp; duck incoming data drones.
-                    </p>
-                  </div>
-
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
-                    Open Folder -&gt;
-                  </span>
-                </button>
-
-                {/* Folder 02: Atelier Block Breaker */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    foley.playComicPop();
-                    setFolderView('breaker');
-                  }}
-                  className="comic-panel"
-                  style={{
-                    padding: '18px',
-                    textAlign: 'left',
-                    backgroundColor: 'var(--bg-paper)',
-                    borderColor: 'var(--panel-stroke)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <svg width="46" height="38" viewBox="0 0 46 38" aria-hidden="true">
-                      <path d="M2 6 L16 6 L20 11 L44 11 L44 35 L2 35 Z" fill="var(--bg-void)" stroke="var(--accent-cyan)" strokeWidth="1.8" />
-                      <rect x="11" y="16" width="10" height="4" fill="var(--accent-vermilion)" />
-                      <rect x="24" y="16" width="10" height="4" fill="var(--accent-cyan)" />
-                      <rect x="17" y="29" width="12" height="3" fill="var(--ink)" />
-                    </svg>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
-                      HI {String(breakerHi).padStart(4, '0')}
-                    </span>
-                  </div>
-
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--ink-muted)' }}>
-                      FOLDER 02 · BREAKER.EXE
-                    </div>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.22rem', marginTop: '3px', color: 'var(--ink)' }}>
-                      02_atelier_breaker/
-                    </h3>
-                    <p style={{ fontSize: '0.84rem', color: 'var(--ink-body)', marginTop: '6px', lineHeight: 1.45 }}>
-                      2D brick breaker — drag paddle by touch or mouse &amp; clear every block sector.
-                    </p>
-                  </div>
-
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
-                    Open Folder -&gt;
-                  </span>
-                </button>
-              </div>
-
-              {/* Workstation Taskbar Shortcuts */}
               <div
                 style={{
-                  paddingTop: '12px',
-                  borderTop: '1px solid var(--panel-stroke)',
+                  flex: 1,
+                  minWidth: 0,
+                  height: '28px',
+                  padding: '0 10px',
+                  borderRadius: '4px',
+                  border: `1px solid ${winBorder}`,
+                  backgroundColor: isDaylight ? '#F8FAFC' : '#141519',
                   display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'space-between',
                   alignItems: 'center',
-                  gap: '10px',
+                  fontSize: '0.76rem',
+                  color: winInk,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
                 }}
               >
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--ink-muted)' }}>
-                  ESC returns to desktop folders · Works with keyboard &amp; touch
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    foley.playPaperFlick();
-                    onClose();
-                    onOpenArchive('projects');
-                  }}
-                  className="hud-pill"
-                  style={{ minHeight: '34px', padding: '0 12px' }}
-                >
-                  Open Flagship Archive -&gt;
-                </button>
+                {pathLabel}
               </div>
-            </>
-          ) : folderView === 'dino' ? (
-            <OfflineDinoCanvas isDaylight={isDaylight} />
-          ) : (
-            <BlockBreakerCanvas isDaylight={isDaylight} />
-          )}
+            </div>
+
+            {/* Main Explorer Body */}
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflowY: 'auto',
+                overscrollBehavior: 'contain',
+                display: 'flex',
+              }}
+            >
+              {/* Left Navigation Pane (shown inside Desktop folder list on larger widths) */}
+              {folderView === 'desktop' && (
+                <aside
+                  className="win-explorer-sidebar"
+                  style={{
+                    width: '172px',
+                    flexShrink: 0,
+                    backgroundColor: winSidebar,
+                    borderRight: `1px solid ${winBorder}`,
+                    padding: '10px 8px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                    fontSize: '0.78rem',
+                  }}
+                >
+                  {[
+                    { label: 'Desktop', active: true, onClick: () => setFolderView('desktop') },
+                    { label: 'Dino Runner', active: false, onClick: () => setFolderView('dino') },
+                    { label: 'Block Breaker 2D', active: false, onClick: () => setFolderView('breaker') },
+                    {
+                      label: 'Projects Archive ->',
+                      active: false,
+                      onClick: () => {
+                        onClose();
+                        onOpenArchive('projects');
+                      },
+                    },
+                  ].map((nav) => (
+                    <button
+                      key={nav.label}
+                      type="button"
+                      onClick={nav.onClick}
+                      style={{
+                        textAlign: 'left',
+                        padding: '7px 10px',
+                        borderRadius: '4px',
+                        border: 'none',
+                        backgroundColor: nav.active
+                          ? isDaylight
+                            ? '#E0F2FE'
+                            : '#333741'
+                          : 'transparent',
+                        color: winInk,
+                        fontWeight: nav.active ? 600 : 400,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {nav.label}
+                    </button>
+                  ))}
+                </aside>
+              )}
+
+              {/* Content Pane */}
+              <div style={{ flex: 1, padding: 'clamp(14px, 2vw, 20px)', minWidth: 0 }}>
+                {folderView === 'desktop' ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                        gap: '12px',
+                      }}
+                    >
+                      {/* Folder 1: Windows Manila Folder -> Dino Runner */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          foley.playComicPop();
+                          setFolderView('dino');
+                        }}
+                        className="win-folder-item"
+                        style={{
+                          padding: '14px',
+                          borderRadius: '6px',
+                          border: `1px solid ${winBorder}`,
+                          backgroundColor: isDaylight ? '#F8FAFC' : '#26282E',
+                          color: winInk,
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '14px',
+                        }}
+                      >
+                        <WindowsFolderIcon size={54} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>Dino Runner</div>
+                          <div style={{ fontSize: '0.74rem', color: winMuted, marginTop: '2px' }}>
+                            File folder · Chrome Offline Game
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#38BDF8', marginTop: '4px', fontWeight: 600 }}>
+                            Best: {String(dinoHi).padStart(5, '0')}
+                          </div>
+                        </div>
+                      </button>
+
+                      {/* Folder 2: Windows Manila Folder -> Block Breaker 2D */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          foley.playComicPop();
+                          setFolderView('breaker');
+                        }}
+                        className="win-folder-item"
+                        style={{
+                          padding: '14px',
+                          borderRadius: '6px',
+                          border: `1px solid ${winBorder}`,
+                          backgroundColor: isDaylight ? '#F8FAFC' : '#26282E',
+                          color: winInk,
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '14px',
+                        }}
+                      >
+                        <WindowsFolderIcon size={54} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>Block Breaker 2D</div>
+                          <div style={{ fontSize: '0.74rem', color: winMuted, marginTop: '2px' }}>
+                            File folder · Arcade Paddle Game
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#38BDF8', marginTop: '4px', fontWeight: 600 }}>
+                            Best: {String(breakerHi).padStart(4, '0')}
+                          </div>
+                        </div>
+                      </button>
+                    </div>
+
+                    <div
+                      style={{
+                        paddingTop: '10px',
+                        borderTop: `1px solid ${winBorder}`,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                        fontSize: '0.74rem',
+                        color: winMuted,
+                      }}
+                    >
+                      <span>2 items · Click or tap any folder to open</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenArchive('projects');
+                        }}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          color: '#38BDF8',
+                          fontWeight: 600,
+                          fontSize: '0.75rem',
+                          cursor: 'pointer',
+                          padding: 0,
+                        }}
+                      >
+                        Open Portfolio Projects -&gt;
+                      </button>
+                    </div>
+                  </div>
+                ) : folderView === 'dino' ? (
+                  <OfflineDinoCanvas isDaylight={isDaylight} />
+                ) : (
+                  <BlockBreakerCanvas isDaylight={isDaylight} />
+                )}
+              </div>
+            </div>
+          </div>
         </div>
+
+        {/* Authentic Bottom Windows 11 Taskbar */}
+        <footer
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            height: '44px',
+            flexShrink: 0,
+            backgroundColor: isDaylight ? 'rgba(241, 245, 249, 0.94)' : 'rgba(24, 27, 34, 0.94)',
+            borderTop: `1px solid ${winBorder}`,
+            padding: '0 12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            color: winInk,
+            fontSize: '0.72rem',
+          }}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              border: `1px solid ${winBorder}`,
+              borderRadius: '4px',
+              background: 'transparent',
+              color: winInk,
+              padding: '4px 10px',
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Back to Studio
+          </button>
+
+          {/* Centered Taskbar App Icons */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            {/* 4-pane Windows Start Button */}
+            <button
+              type="button"
+              aria-label="Windows Start (Show Folders)"
+              onClick={() => setFolderView('desktop')}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                padding: '6px',
+                cursor: 'pointer',
+                display: 'grid',
+                gridTemplateColumns: '8px 8px',
+                gap: '2px',
+              }}
+            >
+              <span style={{ width: '8px', height: '8px', backgroundColor: '#38BDF8', borderRadius: '1px' }} />
+              <span style={{ width: '8px', height: '8px', backgroundColor: '#38BDF8', borderRadius: '1px' }} />
+              <span style={{ width: '8px', height: '8px', backgroundColor: '#0284C7', borderRadius: '1px' }} />
+              <span style={{ width: '8px', height: '8px', backgroundColor: '#0284C7', borderRadius: '1px' }} />
+            </button>
+
+            <button
+              type="button"
+              aria-label="File Explorer"
+              onClick={() => setFolderView('desktop')}
+              style={{
+                border: 'none',
+                borderBottom: folderView === 'desktop' ? '2px solid #38BDF8' : '2px solid transparent',
+                background: 'transparent',
+                padding: '4px 6px',
+                cursor: 'pointer',
+              }}
+            >
+              <WindowsFolderIcon size={22} />
+            </button>
+          </div>
+
+          {/* Right System Tray Date & Clock */}
+          <div style={{ textAlign: 'right', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ fontWeight: 600 }}>{istClockFmt.format(now)}</div>
+            <div style={{ fontSize: '0.64rem', color: winMuted }}>{istDateFmt.format(now)}</div>
+          </div>
+        </footer>
       </div>
     </div>
   );

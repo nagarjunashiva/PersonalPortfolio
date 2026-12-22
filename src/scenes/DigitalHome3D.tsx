@@ -824,8 +824,8 @@ function StudioWorld({
             e.stopPropagation();
             handleHover({
               target: 'monitor',
-              label: '[ WORKSTATION PC ]',
-              hint: 'OPEN 2 GAME FOLDERS',
+              label: '[ WINDOWS PC ]',
+              hint: 'OPEN WINDOWS DESKTOP & 2 GAME FOLDERS',
               screenX: e.clientX,
               screenY: e.clientY,
             });
