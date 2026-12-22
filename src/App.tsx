@@ -18,6 +18,7 @@ import { ColdOpen } from './scenes/ColdOpen';
 import { BrainCanvas } from './canvas/BrainCanvas';
 import { CaseStudyModal } from './components/CaseStudyModal';
 import { ArsenalDrawer } from './components/ArsenalDrawer';
+import { MonitorTerminalModal } from './components/MonitorTerminalModal';
 import { SkillsSection } from './scenes/SkillsSection';
 import { foley } from './audio/foley';
 
@@ -63,6 +64,7 @@ export default function App() {
   } | null>(null);
 
   const [arsenalTab, setArsenalTab] = useState<'about' | 'contact' | null>(null);
+  const [monitorPCOpen, setMonitorPCOpen] = useState(false);
 
   const handleColdOpenDone = useCallback(() => {
     markColdOpenComplete();
@@ -74,6 +76,7 @@ export default function App() {
     setDiving(false);
     setSelectedCase(null);
     setArsenalTab(null);
+    setMonitorPCOpen(false);
     setActiveView('cold-open');
   }, [resetColdOpenForReplay]);
 
@@ -85,6 +88,7 @@ export default function App() {
     setDiving(false);
     setSelectedCase(null);
     setArsenalTab(null);
+    setMonitorPCOpen(false);
     setActiveHub(null);
     setActiveView('room');
   }, [activeView, diving]);
@@ -94,6 +98,7 @@ export default function App() {
     setHoverInfo(null);
     setSelectedCase(null);
     setArsenalTab(null);
+    setMonitorPCOpen(false);
     setDiving(false);
     setActiveHub(hub);
     setHubSeq((s) => s + 1);
@@ -105,6 +110,7 @@ export default function App() {
     setHoverInfo(null);
     setSelectedCase(null);
     setArsenalTab(null);
+    setMonitorPCOpen(false);
     setDiving(false);
     setActiveView('skills');
   }, []);
@@ -128,12 +134,15 @@ export default function App() {
     []
   );
 
-  // Global ESC interruptibility stack (case study -> arsenal -> mid-dive abort -> brain exit)
+  // Global ESC interruptibility stack (case study -> monitor PC -> arsenal -> mid-dive abort -> brain exit)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (selectedCase) {
         setSelectedCase(null);
+        return;
+      }
+      if (monitorPCOpen) {
         return;
       }
       if (arsenalTab) {
@@ -152,11 +161,12 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedCase, arsenalTab, diving, activeView]);
+  }, [selectedCase, monitorPCOpen, arsenalTab, diving, activeView]);
 
   const r3fPaused =
     activeView === 'brain' ||
     activeView === 'skills' ||
+    monitorPCOpen ||
     Boolean(selectedCase) ||
     Boolean(arsenalTab);
 
@@ -218,6 +228,10 @@ export default function App() {
             setHubSeq((s) => s + 1);
             setActiveView('brain');
           }}
+          onOpenMonitorPC={() => {
+            setHoverInfo(null);
+            setMonitorPCOpen(true);
+          }}
           onOpenSkills={handleOpenSkills}
           onStartHeadDive={handleStartHeadDive}
           onDiveComplete={handleDiveComplete}
@@ -258,11 +272,20 @@ export default function App() {
       )}
 
       {/* Desktop Diegetic X-Ray Cursor */}
-      {!isMobile && activeView === 'room' && !selectedCase && !arsenalTab && (
+      {!isMobile && activeView === 'room' && !selectedCase && !arsenalTab && !monitorPCOpen && (
         <XRayCursor
           hoverInfo={hoverInfo}
           enabled={!diving}
           reducedMotion={reducedMotion}
+        />
+      )}
+
+      {/* Workstation PC OS Modal (2 Playable 2D Game Folders) */}
+      {monitorPCOpen && (
+        <MonitorTerminalModal
+          theme={theme}
+          onClose={() => setMonitorPCOpen(false)}
+          onOpenArchive={(hub) => handleNavigateHub(hub)}
         />
       )}
 

@@ -39,6 +39,7 @@ export interface DigitalHome3DProps {
   onToggleDebug: () => void;
   onOpenBookshelf: () => void;
   onOpenMonitorShowcase: (hub: HubId) => void;
+  onOpenMonitorPC: () => void;
   onOpenSkills: () => void;
   onStartHeadDive: () => void;
   onDiveComplete: () => void;
@@ -184,6 +185,7 @@ function StudioWorld({
   onToggleDebug,
   onOpenBookshelf,
   onOpenMonitorShowcase,
+  onOpenMonitorPC,
   onStartHeadDive,
   onDiveComplete,
   onHoverTarget,
@@ -803,7 +805,7 @@ function StudioWorld({
         <torusGeometry args={[0.045, 0.005, 12, 32]} />
       </mesh>
 
-      {/* Primary Ultrawide Reference Display (Opens Web Engineering Showcase) */}
+      {/* Primary Ultrawide Reference Display (Opens Workstation PC with 2 Playable 2D Game Folders) */}
       <group position={[0.46, 1.15, -0.46]} rotation={[0, -0.10, 0]}>
         {/* Anodized pillar neck & foot */}
         <mesh position={[0, -0.24, -0.05]} material={mats.brushedMetal} castShadow>
@@ -813,17 +815,17 @@ function StudioWorld({
           <boxGeometry args={[0.32, 0.012, 0.18]} />
         </mesh>
         <group
-            onClick={(e) => {
+          onClick={(e) => {
             e.stopPropagation();
-            foley.playPaperFlick();
-            onOpenMonitorShowcase('projects');
+            foley.playComicPop();
+            onOpenMonitorPC();
           }}
           onPointerOver={(e) => {
             e.stopPropagation();
             handleHover({
               target: 'monitor',
-              label: '[ WORK ARCHIVE ]',
-              hint: 'OPEN 11 LIVE BUILDS',
+              label: '[ WORKSTATION PC ]',
+              hint: 'OPEN 2 GAME FOLDERS',
               screenX: e.clientX,
               screenY: e.clientY,
             });
@@ -1028,6 +1030,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
     diving,
     isMobile = false,
     onStartHeadDive,
+    onOpenMonitorPC,
     onOpenSkills,
     onHoverTarget: onHoverTargetProp,
   } = props;
@@ -1242,8 +1245,8 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
             }}
           >
             {isMobile
-              ? 'Tap the optical core or monitors to inspect'
-              : 'Click the optical core or monitors to inspect'}
+              ? 'Tap the optical core for archive or monitor for PC games'
+              : 'Click optical core for archive · monitor for PC mini-games'}
           </div>
         </section>
       )}
@@ -1303,8 +1306,8 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
             </div>
 
             <p style={{ fontSize: '0.9rem', lineHeight: 1.52, color: 'var(--ink-body)', margin: 0 }}>
-              Click interactive objects in the room: the <strong style={{ color: 'var(--ink)' }}>Optical Core</strong> or{' '}
-              <strong style={{ color: 'var(--ink)' }}>Monitors</strong> for projects,{' '}
+              Interact with objects in the room: the <strong style={{ color: 'var(--ink)' }}>Optical Core</strong> for the archive, the{' '}
+              <strong style={{ color: 'var(--ink)' }}>Monitor</strong> for the PC desktop (2 game folders),{' '}
               <strong style={{ color: 'var(--ink)' }}>Bookshelf</strong> for skills,{' '}
               <strong style={{ color: 'var(--ink)' }}>Lamp</strong> for theme, or{' '}
               <strong style={{ color: 'var(--ink)' }}>Espresso</strong> for a studio quip.
@@ -1321,6 +1324,17 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
                 style={{ minHeight: '36px', padding: '0 14px', fontSize: '0.8rem' }}
               >
                 Click Core -&gt; Archive
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setScrollCueVisible(false);
+                  onOpenMonitorPC();
+                }}
+                className="hud-pill"
+                style={{ minHeight: '36px', padding: '0 14px', fontSize: '0.78rem' }}
+              >
+                Monitor PC
               </button>
               <button
                 type="button"
