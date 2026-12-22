@@ -1307,9 +1307,9 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
         </section>
       )}
 
-      {/* Centered Scroll-Down Studio Cue Popup */}
+      {/* Centered Architectural Studio Index Modal (Triggered on Scroll) */}
       {!paused && !diving && scrollCueVisible && (
-          <div
+        <div
           onClick={() => setScrollCueVisible(false)}
           style={{
             position: 'fixed',
@@ -1319,90 +1319,160 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
             alignItems: 'center',
             justifyContent: 'center',
             padding: '20px',
-            backgroundColor: 'rgba(7, 8, 11, 0.72)',
+            backgroundColor: 'rgba(7, 8, 11, 0.68)',
           }}
         >
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Interactive 3D Studio Navigation Guide"
-            className="comic-panel"
+            aria-label="Interactive Studio Room Index"
+            className="studio-guide-card"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              width: 'min(430px, 100%)',
-              padding: '20px 22px',
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--accent-cyan)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '12px',
-              textAlign: 'left',
-            }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-cyan)' }}>
-                3D STUDIO · CLICK OBJECTS TO NAVIGATE
-              </span>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
+              <div>
+                <div
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.68rem',
+                    fontWeight: 600,
+                    letterSpacing: '0.1em',
+                    color: 'var(--ink-muted)',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Interactive Room Directory
+                </div>
+                <h2
+                  style={{
+                    marginTop: '4px',
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '1.35rem',
+                    fontWeight: 800,
+                    letterSpacing: '-0.025em',
+                    lineHeight: 1.15,
+                    color: 'var(--ink)',
+                  }}
+                >
+                  Explore Studio Objects
+                </h2>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setScrollCueVisible(false)}
-                aria-label="Dismiss navigation popup"
+                aria-label="Close studio index"
                 style={{
-                  border: 'none',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '999px',
+                  border: '1px solid var(--panel-stroke)',
                   background: 'transparent',
                   color: 'var(--ink-muted)',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.74rem',
+                  fontSize: '0.9rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                   cursor: 'pointer',
-                  padding: '2px 4px',
+                  flexShrink: 0,
                 }}
               >
-                [X]
+                ✕
               </button>
             </div>
 
-            <p style={{ fontSize: '0.9rem', lineHeight: 1.52, color: 'var(--ink-body)', margin: 0 }}>
-              Interact with objects in the room: the <strong style={{ color: 'var(--ink)' }}>Optical Core</strong> for the archive, the{' '}
-              <strong style={{ color: 'var(--ink)' }}>Windows 11 PC</strong> for 3D Project Books &amp; 2 arcade games,{' '}
-              <strong style={{ color: 'var(--ink)' }}>Bookshelf</strong> for skills,{' '}
-              <strong style={{ color: 'var(--ink)' }}>Lamp</strong> for theme, or{' '}
-              <strong style={{ color: 'var(--ink)' }}>Espresso</strong> for a studio quip.
-            </p>
+            <div style={{ height: '1px', backgroundColor: 'var(--panel-stroke)', opacity: 0.7 }} />
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '2px' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setScrollCueVisible(false);
-                  onStartHeadDive();
-                }}
-                className="comic-btn comic-btn-accent"
-                style={{ minHeight: '36px', padding: '0 14px', fontSize: '0.8rem' }}
-              >
-                Click Core -&gt; Archive
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setScrollCueVisible(false);
-                  onOpenMonitorPC();
-                }}
-                className="hud-pill"
-                style={{ minHeight: '36px', padding: '0 14px', fontSize: '0.78rem' }}
-              >
-                Monitor PC
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setScrollCueVisible(false);
-                  onOpenSkills();
-                }}
-                className="hud-pill"
-                style={{ minHeight: '36px', padding: '0 14px', fontSize: '0.78rem' }}
-              >
-                Open Skills
-              </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {[
+                {
+                  num: '01',
+                  title: 'Optical Core',
+                  detail: 'Project Archive & Case Studies',
+                  aria: 'Open Optical Core Archive',
+                  run: () => {
+                    foley.playZoomWhoosh(false);
+                    setScrollCueVisible(false);
+                    onStartHeadDive();
+                  },
+                },
+                {
+                  num: '02',
+                  title: 'Windows 11 PC',
+                  detail: 'Home Desktop, 3D Project Books & 2 Games',
+                  aria: 'Open Windows 11 Monitor PC',
+                  run: () => {
+                    foley.playComicPop();
+                    setScrollCueVisible(false);
+                    onOpenMonitorPC();
+                  },
+                },
+                {
+                  num: '03',
+                  title: 'Bookshelf',
+                  detail: 'Skills Matrix & Engineering Stack',
+                  aria: 'Open Skills Section',
+                  run: () => {
+                    foley.playPaperFlick();
+                    setScrollCueVisible(false);
+                    onOpenSkills();
+                  },
+                },
+                {
+                  num: '04',
+                  title: 'Studio Lamp',
+                  detail: props.theme === 'daylight' ? 'Switch to 2:00 AM Mode' : 'Switch to Daylight Mode',
+                  aria: 'Toggle Studio Lighting Mode',
+                  run: () => {
+                    foley.playMechanicalClick();
+                    props.onToggleTheme();
+                  },
+                },
+              ].map((row) => (
+                <button
+                  key={row.num}
+                  type="button"
+                  onClick={row.run}
+                  aria-label={row.aria}
+                  className="studio-guide-row"
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.7rem',
+                        fontWeight: 600,
+                        color: 'var(--accent-vermilion)',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {row.num}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.92rem', lineHeight: 1.2 }}>{row.title}</div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', marginTop: '2px' }}>{row.detail}</div>
+                    </div>
+                  </div>
+                  <span className="studio-guide-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.68rem',
+                color: 'var(--ink-muted)',
+                paddingTop: '4px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <span>Click objects directly in 3D room or pick above</span>
+              <span>ESC</span>
             </div>
           </div>
         </div>
