@@ -4,7 +4,6 @@ import type {
   DebugTelemetry,
   HubId,
   ProjectItem,
-  RoomHoverInfo,
 } from './types/portfolio';
 import {
   useReducedMotion,
@@ -13,7 +12,6 @@ import {
 } from './hooks/useAppState';
 import { ComicFilters } from './components/ComicFilters';
 import { EditorialHUD } from './components/hud/EditorialHUD';
-import { XRayCursor } from './components/XRayCursor';
 import { ColdOpen } from './scenes/ColdOpen';
 import { BrainCanvas } from './canvas/BrainCanvas';
 import { CaseStudyModal } from './components/CaseStudyModal';
@@ -55,7 +53,6 @@ export default function App() {
   const [diving, setDiving] = useState(false);
   const [activeHub, setActiveHub] = useState<HubId | null>(null);
   const [hubSeq, setHubSeq] = useState(0);
-  const [hoverInfo, setHoverInfo] = useState<RoomHoverInfo | null>(null);
   const [telemetry, setTelemetry] = useState<DebugTelemetry>(INITIAL_TELEMETRY);
 
   const [selectedCase, setSelectedCase] = useState<{
@@ -89,7 +86,6 @@ export default function App() {
 
   const handleNavigateHub = useCallback((hub: HubId) => {
     foley.playPaperFlick();
-    setHoverInfo(null);
     setSelectedCase(null);
     setContactOpen(false);
     setCodexOpen(false);
@@ -102,7 +98,6 @@ export default function App() {
 
   const handleOpenSkills = useCallback(() => {
     foley.playPaperFlick();
-    setHoverInfo(null);
     setSelectedCase(null);
     setContactOpen(false);
     setCodexOpen(false);
@@ -112,7 +107,6 @@ export default function App() {
   }, []);
 
   const handleStartHeadDive = useCallback(() => {
-    setHoverInfo(null);
     setActiveHub(null);
     setDiving(true);
   }, []);
@@ -194,7 +188,6 @@ export default function App() {
         onOpenSkills={handleOpenSkills}
         onOpenContact={() => {
           foley.playPaperFlick();
-          setHoverInfo(null);
           setContactOpen(true);
         }}
       />
@@ -225,7 +218,6 @@ export default function App() {
           onToggleTheme={toggleTheme}
           onToggleDebug={toggleDebugMode}
           onOpenBookshelf={() => {
-            setHoverInfo(null);
             setCodexOpen(true);
           }}
           onOpenMonitorShowcase={(hub) => {
@@ -234,13 +226,11 @@ export default function App() {
             setActiveView('brain');
           }}
           onOpenMonitorPC={() => {
-            setHoverInfo(null);
             setMonitorPCOpen(true);
           }}
           onOpenSkills={handleOpenSkills}
           onStartHeadDive={handleStartHeadDive}
           onDiveComplete={handleDiveComplete}
-          onHoverTarget={setHoverInfo}
           onUpdateTelemetry={setTelemetry}
         />
       </Suspense>
@@ -273,15 +263,6 @@ export default function App() {
           onExitToRoom={handleNavigateHome}
           onNavigateHub={handleNavigateHub}
           onOpenContact={() => setContactOpen(true)}
-        />
-      )}
-
-      {/* Desktop Diegetic X-Ray Cursor */}
-      {!isMobile && activeView === 'room' && !selectedCase && !contactOpen && !codexOpen && !monitorPCOpen && (
-        <XRayCursor
-          hoverInfo={hoverInfo}
-          enabled={!diving}
-          reducedMotion={reducedMotion}
         />
       )}
 

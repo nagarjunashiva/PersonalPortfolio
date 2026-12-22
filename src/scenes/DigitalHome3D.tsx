@@ -45,7 +45,7 @@ export interface DigitalHome3DProps {
   onOpenSkills: () => void;
   onStartHeadDive: () => void;
   onDiveComplete: () => void;
-  onHoverTarget: (info: RoomHoverInfo | null) => void;
+  onHoverTarget?: (info: RoomHoverInfo | null) => void;
   onUpdateTelemetry: (telemetry: DebugTelemetry) => void;
 }
 
@@ -677,7 +677,7 @@ function StudioWorld({
   const handleHover = useCallback(
     (info: RoomHoverInfo | null) => {
       setHeadHovered(info?.target === 'head');
-      onHoverTarget(info);
+      onHoverTarget?.(info);
     },
     [onHoverTarget]
   );
@@ -685,7 +685,7 @@ function StudioWorld({
   useEffect(() => {
     if (!paused) return;
     setHeadHovered(false);
-    onHoverTarget(null);
+    onHoverTarget?.(null);
     invalidate();
     const raf = window.requestAnimationFrame(() => invalidate());
     return () => window.cancelAnimationFrame(raf);
@@ -1363,7 +1363,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
   const handleForwardHover = useCallback(
     (info: RoomHoverInfo | null) => {
       setHoveredTarget(Boolean(info?.target));
-      onHoverTargetProp(info);
+      onHoverTargetProp?.(info);
     },
     [onHoverTargetProp]
   );
@@ -1465,7 +1465,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
         gl={{ powerPreference: 'high-performance', antialias: true }}
         onPointerMissed={() => {
           setHoveredTarget(false);
-          onHoverTargetProp(null);
+          onHoverTargetProp?.(null);
         }}
       >
         <StudioWorld
@@ -1582,19 +1582,6 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
             >
               Skills
             </button>
-          </div>
-
-          <div
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: isMobile ? '0.68rem' : '0.7rem',
-              color: 'var(--ink-muted)',
-              marginTop: '1px',
-            }}
-          >
-            {isMobile
-              ? 'Tap the optical core for archive or Windows PC for 3D books & games'
-              : 'Click optical core for archive · Windows PC for 3D project books & games'}
           </div>
         </section>
       )}
