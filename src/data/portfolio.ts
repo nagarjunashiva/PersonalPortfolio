@@ -102,11 +102,6 @@ export const PORTFOLIO_PROFILE: PortfolioProfile = {
       href: 'https://www.linkedin.com/in/nagarjuna-shiva-a-34b35a217/',
     },
     {
-      label: 'Instagram',
-      handle: '@nagarjuna_shiva_',
-      href: 'https://www.instagram.com/nagarjuna_shiva_?igsh=YWRrcXQweDBhcmhw',
-    },
-    {
       label: 'Portfolio',
       handle: 'personalportfolio-smoky-kappa.vercel.app',
       href: 'https://personalportfolio-smoky-kappa.vercel.app',
@@ -259,7 +254,7 @@ export const PORTFOLIO_PROJECTS: ProjectItem[] = [
       { label: 'Deployment', value: 'Vercel Live' },
     ],
     imageUrl: '/projects/cine_cinema.png',
-    previewVariant: 'timeline-cut',
+    previewVariant: 'architecture-flow',
     accentToken: 'vermilion',
     links: [
       { label: 'Launch App', href: 'https://cine-cinema-iota.vercel.app/', kind: 'live' },

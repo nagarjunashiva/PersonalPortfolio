@@ -9,6 +9,7 @@ import {
 } from './Icons';
 import { foley } from '../audio/foley';
 import { AnimatedRays } from './AnimatedRays';
+import { RESUME_PDF_FILENAME, RESUME_PDF_PATH } from '../utils/resume';
 
 interface ArsenalDrawerProps {
   onClose: () => void;
@@ -152,13 +153,22 @@ export function ArsenalDrawer({ onClose }: ArsenalDrawerProps) {
               <p style={{ fontSize: '0.94rem', lineHeight: 1.55, color: 'var(--ink-body)', marginBottom: '14px' }}>
                 Looking forward to connecting with recruiters for exciting opportunities, new projects, creative ideas, or collaborations.
               </p>
-              <a
-                href={`mailto:${PORTFOLIO_PROFILE.email}?subject=Hiring%20Inquiry`}
-                className="comic-btn comic-btn-accent"
-                style={{ marginBottom: '14px' }}
-              >
-                Say Hello -&gt;
-              </a>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+                <a
+                  href={`mailto:${PORTFOLIO_PROFILE.email}?subject=Hiring%20Inquiry`}
+                  className="comic-btn comic-btn-accent"
+                >
+                  Say Hello -&gt;
+                </a>
+                <a
+                  href={RESUME_PDF_PATH}
+                  download={RESUME_PDF_FILENAME}
+                  onClick={() => foley.playPaperFlick()}
+                  className="comic-btn comic-btn-cyan"
+                >
+                  Download Resume PDF ↓
+                </a>
+              </div>
 
               <div
                 style={{

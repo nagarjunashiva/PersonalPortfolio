@@ -19,6 +19,7 @@ import { BrainCanvas } from './canvas/BrainCanvas';
 import { CaseStudyModal } from './components/CaseStudyModal';
 import { ArsenalDrawer } from './components/ArsenalDrawer';
 import { MonitorTerminalModal } from './components/MonitorTerminalModal';
+import { StudioCodexModal } from './components/StudioCodexModal';
 import { SkillsSection } from './scenes/SkillsSection';
 import { foley } from './audio/foley';
 
@@ -63,6 +64,7 @@ export default function App() {
   } | null>(null);
 
   const [contactOpen, setContactOpen] = useState(false);
+  const [codexOpen, setCodexOpen] = useState(false);
   const [monitorPCOpen, setMonitorPCOpen] = useState(false);
   const [pcPoweredOff, setPcPoweredOff] = useState(false);
 
@@ -79,6 +81,7 @@ export default function App() {
     setDiving(false);
     setSelectedCase(null);
     setContactOpen(false);
+    setCodexOpen(false);
     setMonitorPCOpen(false);
     setActiveHub(null);
     setActiveView('room');
@@ -89,6 +92,7 @@ export default function App() {
     setHoverInfo(null);
     setSelectedCase(null);
     setContactOpen(false);
+    setCodexOpen(false);
     setMonitorPCOpen(false);
     setDiving(false);
     setActiveHub(hub);
@@ -101,6 +105,7 @@ export default function App() {
     setHoverInfo(null);
     setSelectedCase(null);
     setContactOpen(false);
+    setCodexOpen(false);
     setMonitorPCOpen(false);
     setDiving(false);
     setActiveView('skills');
@@ -136,6 +141,10 @@ export default function App() {
       if (monitorPCOpen) {
         return;
       }
+      if (codexOpen) {
+        setCodexOpen(false);
+        return;
+      }
       if (contactOpen) {
         setContactOpen(false);
         return;
@@ -152,12 +161,13 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedCase, monitorPCOpen, contactOpen, diving, activeView]);
+  }, [selectedCase, monitorPCOpen, codexOpen, contactOpen, diving, activeView]);
 
   const r3fPaused =
     activeView === 'brain' ||
     activeView === 'skills' ||
     monitorPCOpen ||
+    codexOpen ||
     Boolean(selectedCase) ||
     contactOpen;
 
@@ -214,7 +224,10 @@ export default function App() {
           onIncrementCoffee={incrementCoffee}
           onToggleTheme={toggleTheme}
           onToggleDebug={toggleDebugMode}
-          onOpenBookshelf={handleOpenSkills}
+          onOpenBookshelf={() => {
+            setHoverInfo(null);
+            setCodexOpen(true);
+          }}
           onOpenMonitorShowcase={(hub) => {
             setActiveHub(hub ?? 'projects');
             setHubSeq((s) => s + 1);
@@ -264,7 +277,7 @@ export default function App() {
       )}
 
       {/* Desktop Diegetic X-Ray Cursor */}
-      {!isMobile && activeView === 'room' && !selectedCase && !contactOpen && !monitorPCOpen && (
+      {!isMobile && activeView === 'room' && !selectedCase && !contactOpen && !codexOpen && !monitorPCOpen && (
         <XRayCursor
           hoverInfo={hoverInfo}
           enabled={!diving}
@@ -309,6 +322,14 @@ export default function App() {
           }
         />
       )}
+
+      {/* Interactive Studio Bookshelf Codex Monograph */}
+      <StudioCodexModal
+        isOpen={codexOpen}
+        reducedMotion={reducedMotion}
+        isMobile={isMobile}
+        onClose={() => setCodexOpen(false)}
+      />
 
       {/* Contact Drawer */}
       {contactOpen && (

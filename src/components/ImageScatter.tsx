@@ -16,8 +16,7 @@ export type ScatterVisualId =
   | 'contact-email'
   | 'contact-github'
   | 'contact-linkedin'
-  | 'contact-instagram'
-  | 'contact-social'
+  | 'resume-pdf'
   | 'contact-phone';
 
 export interface ScatterCardItem {
@@ -412,26 +411,15 @@ function ScatterCardVisual({ card }: { card: ScatterCardItem }) {
         </g>
       )}
 
-      {vid === 'contact-instagram' && (
+      {vid === 'resume-pdf' && (
         <g>
-          <rect x="44" y="28" width="172" height="98" rx="8" fill="var(--bg-paper)" stroke={secondary} strokeWidth="1.6" />
-          <rect x="108" y="42" width="44" height="44" rx="12" fill="none" stroke={secondary} strokeWidth="2.2" />
-          <circle cx="130" cy="64" r="10" fill="none" stroke={secondary} strokeWidth="2.2" />
-          <circle cx="142" cy="52" r="2.5" fill={primary} />
-          <text x="130" y="108" textAnchor="middle" fill="var(--ink-muted)" fontFamily="monospace" fontSize="8.5">@NAGARJUNA_SHIVA_</text>
-        </g>
-      )}
-
-      {vid === 'contact-social' && (
-        <g>
-          <rect x="34" y="34" width="88" height="86" rx="6" fill="var(--bg-paper)" stroke={secondary} strokeWidth="1.4" />
-          <text x="78" y="80" textAnchor="middle" fill={secondary} fontFamily="sans-serif" fontSize="22" fontWeight="800">in</text>
-          <text x="78" y="104" textAnchor="middle" fill="var(--ink-muted)" fontFamily="monospace" fontSize="8">LINKEDIN</text>
-
-          <rect x="138" y="34" width="88" height="86" rx="6" fill="var(--bg-paper)" stroke={primary} strokeWidth="1.4" />
-          <rect x="167" y="54" width="30" height="30" rx="8" fill="none" stroke={primary} strokeWidth="2" />
-          <circle cx="182" cy="69" r="6" fill="none" stroke={primary} strokeWidth="1.8" />
-          <text x="182" y="104" textAnchor="middle" fill="var(--ink-muted)" fontFamily="monospace" fontSize="8">@NAGARJUNA</text>
+          <rect x="64" y="22" width="132" height="110" rx="6" fill="var(--bg-paper)" stroke={primary} strokeWidth="1.6" />
+          <line x1="86" y1="46" x2="150" y2="46" stroke={primary} strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="86" y1="62" x2="174" y2="62" stroke="var(--ink-muted)" strokeWidth="2" strokeLinecap="round" />
+          <line x1="86" y1="74" x2="164" y2="74" stroke="var(--ink-muted)" strokeWidth="2" strokeLinecap="round" />
+          <line x1="86" y1="86" x2="142" y2="86" stroke="var(--ink-muted)" strokeWidth="2" strokeLinecap="round" />
+          <path d="M174 22 L174 114 L166 105 L158 114 L158 22 Z" fill={secondary} opacity="0.92" />
+          <text x="118" y="114" textAnchor="middle" fill={secondary} fontFamily="monospace" fontSize="8.5" fontWeight="700">RESUME · PDF ↓</text>
         </g>
       )}
 

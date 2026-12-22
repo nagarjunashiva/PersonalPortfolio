@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
@@ -25,6 +25,7 @@ import {
 import { AvatarRig } from './AvatarRig';
 import { CoffeeQuoteModal } from '../components/CoffeeQuoteModal';
 import { foley } from '../audio/foley';
+import { downloadResumePdf } from '../utils/resume';
 
 export interface DigitalHome3DProps {
   theme: ThemeMode;
@@ -69,15 +70,15 @@ const REST_CAMERA: CameraProxy = {
   fov: 37,
 };
 
-// Portrait tablet/phone camera framing showing entire desk in upper band cleanly above bottom hero
+// Portrait tablet/phone camera framing showing entire workstation + bookshelf + hanging thread in upper band
 const PORTRAIT_CAMERA: CameraProxy = {
-  px: 0.08,
-  py: 1.82,
-  pz: 5.55,
-  tx: 0.06,
-  ty: 0.50,
-  tz: -0.2,
-  fov: 50,
+  px: 0.34,
+  py: 1.80,
+  pz: 6.08,
+  tx: 0.32,
+  ty: 0.56,
+  tz: -0.24,
+  fov: 54,
 };
 
 // Dive straight through the Kinetic Optical Core into BrainCanvas
@@ -172,7 +173,10 @@ function createArchitecturalSkyTexture(isDaylight: boolean): THREE.CanvasTexture
 
 interface StudioWorldProps extends Omit<DigitalHome3DProps, 'coffeeCount' | 'onIncrementCoffee'> {
   coffeeBrewSeq: number;
+  resumePullSeq: number;
+  cvThreadDomRef: RefObject<HTMLDivElement | null>;
   onTriggerCoffee: () => void;
+  onPullResumeThread: () => void;
   onAvatarBubble: (caption: string) => void;
 }
 
@@ -184,7 +188,10 @@ function StudioWorld({
   diving,
   reducedMotion,
   coffeeBrewSeq,
+  resumePullSeq,
+  cvThreadDomRef,
   onTriggerCoffee,
+  onPullResumeThread,
   onToggleTheme,
   onToggleDebug,
   onOpenBookshelf,
@@ -215,8 +222,12 @@ function StudioWorld({
   const keycapsInstancedRef = useRef<THREE.InstancedMesh | null>(null);
   const booksInstancedRef = useRef<THREE.InstancedMesh | null>(null);
   const coffeeCupAnimRef = useRef<THREE.Group | null>(null);
+  const resumeThreadGroupRef = useRef<THREE.Group | null>(null);
+  const resumeFolioRef = useRef<THREE.Group | null>(null);
+  const threadProjectVec = useMemo(() => new THREE.Vector3(), []);
   const coffeePourBurstRef = useRef(0);
   const steamGroupRef = useRef<THREE.Group | null>(null);
+  const [threadHovered, setThreadHovered] = useState(false);
 
   const timer = useMemo(() => {
     const t = new THREE.Timer();
@@ -275,28 +286,42 @@ function StudioWorld({
     ]);
 
     const peripheralHardware = mergeStaticBoxes([
-      // Wide charcoal wool desk pad
-      { size: [0.92, 0.008, 0.40], pos: [0.30, 0.769, -0.02], rot: [0, -0.10, 0] },
+      // Primary charcoal wool desk pad
+      { size: [0.94, 0.008, 0.42], pos: [0.28, 0.769, -0.02], rot: [0, -0.10, 0] },
+      // Secondary stitched leather blotter on right workstation peninsula
+      { size: [0.54, 0.006, 0.64], pos: [1.02, 0.768, 0.56], rot: [0, 0.04, 0] },
+      // Sculpted matte aluminum pen tray & bevelled drafting ruler on right peninsula
+      { size: [0.068, 0.018, 0.17], pos: [1.20, 0.778, 0.50], rot: [0, -0.14, 0] },
+      { size: [0.032, 0.005, 0.26], pos: [0.89, 0.772, 0.62], rot: [0, 0.34, 0] },
+      // Sleek cantilevered anodized desk tablet easel on right peninsula (replaces blocky box)
+      { size: [0.22, 0.008, 0.15], pos: [1.24, 0.773, 0.28], rot: [0, -0.28, 0] },
+      { size: [0.21, 0.135, 0.008], pos: [1.24, 0.835, 0.25], rot: [-0.38, -0.28, 0] },
       // Machined aluminum keyboard tray chassis
       { size: [0.44, 0.02, 0.16], pos: [0.24, 0.783, -0.02], rot: [0, -0.10, 0] },
       // Sculptural ergonomic mouse
       { size: [0.068, 0.028, 0.115], pos: [0.58, 0.787, 0.01], rot: [0, -0.16, 0] },
       // Machined rotary studio encoder dial
-      { size: [0.064, 0.022, 0.064], pos: [-0.04, 0.784, 0.03] },
-      // Left & right studio speaker cabinets (cleared behind Core & Display)
-      { size: [0.16, 0.26, 0.19], pos: [-0.22, 0.895, -0.60], rot: [0, 0.26, 0] },
-      { size: [0.16, 0.26, 0.19], pos: [1.06, 0.895, -0.52], rot: [0, -0.44, 0] },
+      { size: [0.058, 0.022, 0.058], pos: [-0.04, 0.784, 0.03] },
+      // Compact tilted nearfield studio monitor speakers (decoupled isolation stands)
+      { size: [0.135, 0.22, 0.16], pos: [-0.22, 0.88, -0.58], rot: [-0.08, 0.28, 0] },
+      { size: [0.135, 0.22, 0.16], pos: [1.01, 0.88, -0.50], rot: [-0.08, -0.44, 0] },
     ]);
 
     const roomArchitecture = mergeStaticBoxes([
       { size: [10.0, 5.2, 0.16], pos: [0.2, 2.4, -1.48] }, // back wall
       { size: [0.16, 5.2, 7.6], pos: [3.2, 2.4, 0.4] }, // right wall
-      // Flush clerestory architectural window mullion trim
-      { size: [1.88, 0.055, 0.08], pos: [-1.18, 2.52, -1.38] },
-      { size: [1.88, 0.065, 0.12], pos: [-1.18, 1.02, -1.36] },
-      { size: [0.055, 1.54, 0.08], pos: [-2.09, 1.77, -1.38] },
-      { size: [0.055, 1.54, 0.08], pos: [-0.27, 1.77, -1.38] },
-      { size: [0.035, 1.48, 0.06], pos: [-1.18, 1.77, -1.37] },
+      // Deep architectural window mullion frame + interior display sill
+      { size: [1.92, 0.06, 0.12], pos: [-1.18, 2.52, -1.36] },
+      { size: [1.94, 0.055, 0.22], pos: [-1.18, 1.02, -1.31] },
+      { size: [0.06, 1.54, 0.12], pos: [-2.10, 1.77, -1.36] },
+      { size: [0.06, 1.54, 0.12], pos: [-0.26, 1.77, -1.36] },
+      { size: [0.04, 1.48, 0.09], pos: [-1.18, 1.77, -1.36] },
+      // Subtle exterior-frame architectural venetian slats inside window opening
+      { size: [1.76, 0.012, 0.045], pos: [-1.18, 2.26, -1.35], rot: [-0.25, 0, 0] },
+      { size: [1.76, 0.012, 0.045], pos: [-1.18, 2.04, -1.35], rot: [-0.25, 0, 0] },
+      { size: [1.76, 0.012, 0.045], pos: [-1.18, 1.82, -1.35], rot: [-0.25, 0, 0] },
+      { size: [1.76, 0.012, 0.045], pos: [-1.18, 1.60, -1.35], rot: [-0.25, 0, 0] },
+      { size: [1.76, 0.012, 0.045], pos: [-1.18, 1.38, -1.35], rot: [-0.25, 0, 0] },
       // Shadow-line recessed baseboard
       { size: [10.0, 0.10, 0.04], pos: [0.2, 0.05, -1.39] },
     ]);
@@ -304,13 +329,23 @@ function StudioWorld({
     const roomFloor = new THREE.BoxGeometry(10.0, 0.12, 7.6);
     roomFloor.translate(0.2, -0.06, 0.4);
 
-    // Floating minimalist monograph shelf unit
+    // Floating elevated architectural monograph shelf unit (clear above SFF workstation)
     const bookshelfFrame = mergeStaticBoxes([
-      { size: [0.96, 0.035, 0.34], pos: [1.84, 1.58, -1.24] },
-      { size: [0.96, 0.035, 0.34], pos: [1.84, 1.02, -1.24] },
-      { size: [0.04, 1.32, 0.34], pos: [1.38, 1.30, -1.24] },
-      { size: [0.04, 1.32, 0.34], pos: [2.30, 1.30, -1.24] },
+      { size: [0.96, 0.036, 0.34], pos: [1.74, 1.68, -1.24] },
+      { size: [0.96, 0.036, 0.34], pos: [1.74, 1.14, -1.24] },
+      { size: [0.038, 1.24, 0.34], pos: [1.28, 1.41, -1.24] },
+      { size: [0.038, 1.24, 0.34], pos: [2.20, 1.41, -1.24] },
     ]);
+
+    // Physical hanging silk vermilion bookmark cord draping visibly below lower shelf lip
+    const ribbonCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.04, -0.04),
+      new THREE.Vector3(0, 0.0, 0.055),
+      new THREE.Vector3(0, -0.09, 0.09),
+      new THREE.Vector3(0.004, -0.21, 0.098),
+      new THREE.Vector3(0.006, -0.32, 0.104),
+    ]);
+    const resumeThreadGeo = new THREE.TubeGeometry(ribbonCurve, 24, 0.0048, 8, false);
 
     const deskEdges = createCreaseGeometry(deskArchitecture, 26);
 
@@ -320,6 +355,7 @@ function StudioWorld({
       roomArchitecture,
       roomFloor,
       bookshelfFrame,
+      resumeThreadGeo,
       deskEdges,
     };
   }, []);
@@ -390,28 +426,41 @@ function StudioWorld({
     if (keys.instanceColor) keys.instanceColor.needsUpdate = true;
   }, [isDaylight]);
 
-  // Minimalist design & engineering monograph volumes on shelf
+  // Curated architectural hardcover volumes on shelf (slots paired beside Hero Resume Folio)
   useEffect(() => {
     const books = booksInstancedRef.current;
     if (!books) return;
     const dummy = new THREE.Object3D();
-    const palette = ['#262A35', '#D93616', '#EAE5DB', '#181A22', '#5AC8FA', '#3B404E'];
+    const palette = ['#232732', '#333846', '#DDD6C8', '#988F82', '#171A22', '#A84432'];
     const color = new THREE.Color();
-    let idx = 0;
-    const shelfYs = [1.04, 1.60];
-    for (const sy of shelfYs) {
-      for (let b = 0; b < 6; b++) {
-        const h = 0.24 + ((idx * 5) % 4) * 0.03;
-        dummy.position.set(1.52 + b * 0.095, sy + h * 0.5 + 0.015, -1.23);
-        dummy.rotation.set(0, 0, idx === 9 ? 0.14 : 0);
-        dummy.scale.set(0.056, h, 0.22);
-        dummy.updateMatrix();
-        books.setMatrixAt(idx, dummy.matrix);
-        color.set(palette[idx % palette.length]);
-        books.setColorAt(idx, color);
-        idx++;
-      }
-    }
+
+    // Lower shelf (left set x=1.39..1.58, Hero Resume Folio sits clear at x=1.70, right set x=1.82..1.90) + Upper shelf
+    const specs: Array<{ pos: [number, number, number]; rotZ?: number; size: [number, number, number]; col: number }> = [
+      { pos: [1.39, 1.28, -1.23], size: [0.048, 0.25, 0.22], col: 0 },
+      { pos: [1.45, 1.295, -1.22], size: [0.052, 0.28, 0.22], col: 1 },
+      { pos: [1.515, 1.27, -1.24], size: [0.044, 0.23, 0.21], col: 2 },
+      { pos: [1.58, 1.285, -1.23], size: [0.056, 0.26, 0.22], col: 4 },
+      { pos: [1.815, 1.275, -1.23], size: [0.046, 0.24, 0.21], col: 5 },
+      { pos: [1.89, 1.285, -1.22], rotZ: 0.11, size: [0.048, 0.26, 0.22], col: 3 },
+      // Upper shelf vertical set
+      { pos: [1.41, 1.835, -1.23], size: [0.052, 0.28, 0.22], col: 4 },
+      { pos: [1.48, 1.825, -1.22], size: [0.046, 0.26, 0.21], col: 2 },
+      { pos: [1.55, 1.84, -1.23], size: [0.056, 0.29, 0.22], col: 0 },
+      { pos: [1.63, 1.815, -1.24], size: [0.044, 0.24, 0.21], col: 5 },
+      // Upper-right horizontal stacked coffee-table monographs
+      { pos: [1.94, 1.725, -1.22], rotZ: Math.PI / 2, size: [0.042, 0.26, 0.21], col: 1 },
+      { pos: [1.93, 1.768, -1.22], rotZ: Math.PI / 2, size: [0.036, 0.24, 0.20], col: 2 },
+    ];
+
+    specs.forEach((sp, i) => {
+      dummy.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
+      dummy.rotation.set(0, 0, sp.rotZ ?? 0);
+      dummy.scale.set(sp.size[0], sp.size[1], sp.size[2]);
+      dummy.updateMatrix();
+      books.setMatrixAt(i, dummy.matrix);
+      color.set(palette[sp.col % palette.length]);
+      books.setColorAt(i, color);
+    });
     books.instanceMatrix.needsUpdate = true;
     if (books.instanceColor) books.instanceColor.needsUpdate = true;
   }, []);
@@ -421,44 +470,61 @@ function StudioWorld({
 
   const mats = useMemo(() => {
     const wall = new THREE.MeshStandardMaterial({
-      color: '#101218',
+      color: '#0E1117',
       roughness: 0.9,
       metalness: 0.04,
     });
     const slats = new THREE.MeshStandardMaterial({
-      color: '#261E19',
-      roughness: 0.68,
+      color: '#2F241D',
+      roughness: 0.66,
       metalness: 0.08,
     });
     const floor = new THREE.MeshStandardMaterial({
-      color: '#0A0B0F',
+      color: '#0A0C11',
       roughness: 0.82,
       metalness: 0.08,
     });
     const rug = new THREE.MeshStandardMaterial({
-      color: '#12141B',
-      roughness: 0.95,
-      metalness: 0,
+      color: '#13161E',
+      roughness: 0.94,
+      metalness: 0.02,
     });
     const desk = new THREE.MeshStandardMaterial({
-      color: '#191C24',
-      roughness: 0.42,
-      metalness: 0.28,
+      color: '#1D2029',
+      roughness: 0.40,
+      metalness: 0.30,
     });
     const hardware = new THREE.MeshStandardMaterial({
-      color: '#12141A',
-      roughness: 0.56,
-      metalness: 0.24,
+      color: '#151820',
+      roughness: 0.48,
+      metalness: 0.38,
     });
     const brushedMetal = new THREE.MeshStandardMaterial({
-      color: '#2C313C',
-      roughness: 0.25,
+      color: '#343A47',
+      roughness: 0.26,
       metalness: 0.86,
     });
     const speakerRing = new THREE.MeshStandardMaterial({
-      color: '#5AC8FA',
-      roughness: 0.25,
-      metalness: 0.8,
+      color: '#3A4150',
+      roughness: 0.35,
+      metalness: 0.65,
+    });
+    const copperAccent = new THREE.MeshStandardMaterial({
+      color: '#B87333',
+      roughness: 0.32,
+      metalness: 0.82,
+    });
+    const folioPaper = new THREE.MeshStandardMaterial({
+      color: '#EAE3D4',
+      roughness: 0.72,
+      metalness: 0.04,
+    });
+    const resumeThreadMat = new THREE.MeshStandardMaterial({
+      color: '#FF4B2B',
+      emissive: '#FF4B2B',
+      emissiveIntensity: 0.22,
+      roughness: 0.45,
+      metalness: 0.1,
     });
     const ceramic = new THREE.MeshStandardMaterial({
       color: '#E7E4DC',
@@ -492,6 +558,9 @@ function StudioWorld({
       hardware,
       brushedMetal,
       speakerRing,
+      copperAccent,
+      folioPaper,
+      resumeThreadMat,
       ceramic,
       instancedBook,
       instancedKeycaps,
@@ -503,14 +572,19 @@ function StudioWorld({
 
   // Update colors & wireframe in-place so theme swaps never stall WebGL with PMREM recompiles
   useEffect(() => {
-    mats.wall.color.set(isDaylight ? '#EFECE3' : '#101218');
-    mats.slats.color.set(isDaylight ? '#B39374' : '#261E19');
-    mats.floor.color.set(isDaylight ? '#E2DDD1' : '#0A0B0F');
-    mats.rug.color.set(isDaylight ? '#D6D0C2' : '#12141B');
-    mats.desk.color.set(isDaylight ? '#E4DFD4' : '#191C24');
-    mats.hardware.color.set(isDaylight ? '#262932' : '#12141A');
-    mats.brushedMetal.color.set(isDaylight ? '#C4C0B7' : '#2C313C');
-    mats.speakerRing.color.set(accentHex);
+    mats.wall.color.set(isDaylight ? '#EFECE3' : '#0E1117');
+    mats.slats.color.set(isDaylight ? '#B69676' : '#2F241D');
+    mats.floor.color.set(isDaylight ? '#E2DDD1' : '#0A0C11');
+    mats.rug.color.set(isDaylight ? '#D6D0C2' : '#13161E');
+    mats.desk.color.set(isDaylight ? '#E4DFD4' : '#1D2029');
+    mats.hardware.color.set(isDaylight ? '#2A2E38' : '#151820');
+    mats.brushedMetal.color.set(isDaylight ? '#C4C0B7' : '#343A47');
+    mats.speakerRing.color.set(isDaylight ? '#9EA4B0' : '#3A4150');
+    mats.copperAccent.color.set(isDaylight ? '#A86227' : '#C47D3E');
+    mats.folioPaper.color.set(isDaylight ? '#FAF7F0' : '#EAE3D4');
+    mats.resumeThreadMat.color.set(vermilionHex);
+    mats.resumeThreadMat.emissive.set(vermilionHex);
+    mats.resumeThreadMat.emissiveIntensity = threadHovered ? 0.65 : 0.22;
     mats.ceramic.color.set(isDaylight ? '#FAF8F4' : '#E7E4DC');
     mats.crease.color.set(isDaylight ? '#111318' : '#2B303C');
     mats.crease.opacity = debugMode ? 0.85 : 0.35;
@@ -526,6 +600,9 @@ function StudioWorld({
       mats.hardware,
       mats.brushedMetal,
       mats.speakerRing,
+      mats.copperAccent,
+      mats.folioPaper,
+      mats.resumeThreadMat,
       mats.ceramic,
       mats.instancedBook,
       mats.instancedKeycaps,
@@ -535,7 +612,7 @@ function StudioWorld({
     for (const mat of wfTargets) {
       mat.wireframe = debugMode;
     }
-  }, [mats, isDaylight, accentHex, debugMode]);
+  }, [mats, isDaylight, accentHex, vermilionHex, threadHovered, debugMode]);
 
   useEffect(() => {
     return () => {
@@ -659,6 +736,25 @@ function StudioWorld({
     };
   }, [coffeeBrewSeq, reducedMotion]);
 
+  useEffect(() => {
+    if (resumePullSeq === 0 || !resumeThreadGroupRef.current || reducedMotion) return;
+    const thread = resumeThreadGroupRef.current;
+    gsap.killTweensOf(thread.position);
+    const tl = gsap.timeline();
+    tl.to(thread.position, { y: 1.11, duration: 0.16, ease: 'power3.out' })
+      .to(thread.position, { y: 1.155, duration: 0.48, ease: 'elastic.out(1, 0.45)' });
+
+    if (resumeFolioRef.current) {
+      gsap.killTweensOf(resumeFolioRef.current.rotation);
+      gsap.timeline()
+        .to(resumeFolioRef.current.rotation, { x: 0.08, duration: 0.16, ease: 'power2.out' })
+        .to(resumeFolioRef.current.rotation, { x: 0, duration: 0.42, ease: 'power2.out' });
+    }
+    return () => {
+      tl.kill();
+    };
+  }, [resumePullSeq, reducedMotion]);
+
   const fpsAccumulator = useRef({ frames: 0, time: 0, lastTick12: -1 });
 
   useEffect(() => {
@@ -730,6 +826,33 @@ function StudioWorld({
 
     lookTargetVec.set(proxy.tx, proxy.ty, proxy.tz);
     camera.lookAt(lookTargetVec);
+
+    // Subtle sway + 60fps screen-space projection for hanging Bookshelf Resume Bookmark Thread pill
+    if (resumeThreadGroupRef.current && !reducedMotion) {
+      resumeThreadGroupRef.current.rotation.z =
+        Math.sin(elapsed * 1.15) * (threadHovered ? 0.036 : 0.018);
+    }
+
+    const domAnchor = cvThreadDomRef.current;
+    if (domAnchor) {
+      threadProjectVec.set(1.706, 0.815, -1.026);
+      threadProjectVec.project(camera);
+      const visible = !paused && !diving && threadProjectVec.z <= 1;
+      if (visible) {
+        const rawX = (threadProjectVec.x * 0.5 + 0.5) * size.width;
+        const rawY = (-threadProjectVec.y * 0.5 + 0.5) * size.height;
+        const isNarrow = size.width < 640;
+        const measuredW = domAnchor.offsetWidth || (isNarrow ? 126 : 156);
+        const safeX = Math.max(14, Math.min(size.width - measuredW - 14, rawX - measuredW * 0.35));
+        const safeY = isNarrow
+          ? Math.max(128, Math.min(size.height - 250, rawY + 14))
+          : Math.max(88, Math.min(size.height - 70, rawY + 10));
+        domAnchor.style.transform = `translate3d(${safeX.toFixed(1)}px, ${safeY.toFixed(1)}px, 0)`;
+        domAnchor.style.opacity = '1';
+      } else {
+        domAnchor.style.opacity = '0';
+      }
+    }
   });
 
   return (
@@ -769,6 +892,13 @@ function StudioWorld({
         intensity={pcPoweredOff ? 0 : isDaylight ? 0.3 : 1.2}
         distance={3.2}
         color={accentHex}
+      />
+      {/* Warm Gallery Accent Wash illuminating Bookshelf & Hanging Resume Bookmark */}
+      <pointLight
+        position={[1.72, 1.62, -0.94]}
+        intensity={isDaylight ? 0.45 : 1.1}
+        distance={2.8}
+        color="#FFE2BE"
       />
 
       {/* Floor & Matte Studio Carpet */}
@@ -825,12 +955,18 @@ function StudioWorld({
         <boxGeometry args={[1, 1, 1]} />
       </instancedMesh>
 
-      {/* Speaker Acoustic Tweeter Rings */}
-      <mesh position={[-0.18, 0.94, -0.51]} rotation={[0, 0.26, 0]} material={mats.speakerRing}>
-        <torusGeometry args={[0.045, 0.005, 12, 32]} />
+      {/* Tilted Satin Studio Monitor Speakers (No bright glowing rings) */}
+      <mesh position={[-0.22, 0.895, -0.54]} rotation={[-0.08, 0.28, 0]} material={mats.speakerRing}>
+        <torusGeometry args={[0.036, 0.004, 10, 28]} />
       </mesh>
-      <mesh position={[1.01, 0.94, -0.44]} rotation={[0, -0.44, 0]} material={mats.speakerRing}>
-        <torusGeometry args={[0.045, 0.005, 12, 32]} />
+      <mesh position={[-0.22, 0.895, -0.535]} rotation={[Math.PI / 2 - 0.08, 0, -0.28]} material={mats.brushedMetal}>
+        <cylinderGeometry args={[0.012, 0.012, 0.008, 16]} />
+      </mesh>
+      <mesh position={[0.985, 0.895, -0.455]} rotation={[-0.08, -0.44, 0]} material={mats.speakerRing}>
+        <torusGeometry args={[0.036, 0.004, 10, 28]} />
+      </mesh>
+      <mesh position={[0.985, 0.895, -0.45]} rotation={[Math.PI / 2 - 0.08, 0, 0.44]} material={mats.brushedMetal}>
+        <cylinderGeometry args={[0.012, 0.012, 0.008, 16]} />
       </mesh>
 
       {/* Primary Windows 11 PC Widescreen Monitor (Opens Workstation OS, 3D Project Books & 2 Games) */}
@@ -928,10 +1064,10 @@ function StudioWorld({
         </mesh>
       </group>
 
-      {/* Tempered-Glass Windows PC Desktop Tower beside the monitor */}
+      {/* Precision SFF Anodized Aluminum & Smoked Glass Workstation Tower */}
       <group
-        position={[1.16, 0.968, -0.09]}
-        rotation={[0, -0.36, 0]}
+        position={[1.18, 0.768, -0.14]}
+        rotation={[0, -0.34, 0]}
         onClick={(e) => {
           e.stopPropagation();
           foley.playComicPop();
@@ -941,48 +1077,66 @@ function StudioWorld({
           e.stopPropagation();
           handleHover({
             target: 'monitor',
-            label: pcPoweredOff ? '[ WINDOWS PC TOWER · OFF ]' : '[ WINDOWS PC TOWER ]',
-            hint: pcPoweredOff ? 'CLICK TO BOOT & LOAD WORKSTATION' : 'OPEN WINDOWS 11 HOME DESKTOP',
+            label: pcPoweredOff ? '[ WORKSTATION SFF · OFF ]' : '[ WORKSTATION SFF-01 ]',
+            hint: pcPoweredOff ? 'CLICK TO BOOT & LOAD WINDOWS 11' : 'OPEN WINDOWS 11 DESKTOP & BUILDS',
             screenX: e.clientX,
             screenY: e.clientY,
           });
         }}
         onPointerOut={() => handleHover(null)}
       >
-        {/* Main Matte Obsidian ATX Case Chassis */}
-        <mesh material={mats.hardware} castShadow receiveShadow>
-          <boxGeometry args={[0.20, 0.39, 0.38]} />
+        {/* 4 Machined Cylindrical Aluminum Isolation Feet */}
+        {([-0.056, 0.056] as const).flatMap((fx) =>
+          ([-0.125, 0.125] as const).map((fz) => (
+            <mesh key={`foot-${fx}-${fz}`} position={[fx, 0.008, fz]} material={mats.brushedMetal} castShadow>
+              <cylinderGeometry args={[0.014, 0.016, 0.016, 18]} />
+            </mesh>
+          ))
+        )}
+        {/* Main Matte Anodized SFF Unibody Chassis */}
+        <mesh position={[0, 0.168, 0]} material={mats.hardware} castShadow receiveShadow>
+          <boxGeometry args={[0.155, 0.305, 0.32]} />
         </mesh>
-        {/* Recessed Brushed Metal Front Top/Side Bezel Trim */}
-        <mesh position={[0, 0.197, 0.15]} material={mats.brushedMetal}>
-          <boxGeometry args={[0.17, 0.008, 0.06]} />
+        {/* Mitered Brushed Aluminum Top Cap & Dark Exhaust Plate */}
+        <mesh position={[0, 0.324, 0]} material={mats.brushedMetal} castShadow>
+          <boxGeometry args={[0.158, 0.009, 0.324]} />
         </mesh>
-        {/* Illuminated Power Button Ring */}
-        <mesh position={[-0.04, 0.203, 0.15]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.008, 0.013, 18]} />
-          <meshBasicMaterial color={pcPoweredOff ? '#3B2C16' : accentHex} />
+        <mesh position={[0, 0.329, -0.01]} material={mats.hardware}>
+          <boxGeometry args={[0.112, 0.003, 0.245]} />
         </mesh>
-        {/* Dark Tinted Tempered Glass Left Window */}
-        <mesh position={[-0.102, 0.006, 0.01]} material={mats.brushedMetal}>
-          <boxGeometry args={[0.008, 0.33, 0.30]} />
+        {/* Vertical Brushed Titanium Front Fascia Perimeter Frame */}
+        <mesh position={[0, 0.168, 0.157]} material={mats.brushedMetal}>
+          <boxGeometry args={[0.158, 0.308, 0.011]} />
         </mesh>
-        {/* Glowing Interior AIO Cooler / GPU Accent Strip */}
-        <mesh position={[-0.107, 0.06, -0.01]}>
-          <boxGeometry args={[0.004, 0.022, 0.22]} />
-          <meshBasicMaterial color={pcPoweredOff ? '#181B22' : accentHex} />
+        <mesh position={[0, 0.205, 0.163]} material={mats.hardware}>
+          <boxGeometry args={[0.132, 0.205, 0.004]} />
         </mesh>
-        <mesh position={[-0.107, -0.04, 0.02]}>
-          <boxGeometry args={[0.004, 0.016, 0.18]} />
-          <meshBasicMaterial color={pcPoweredOff ? '#181B22' : vermilionHex} />
+        {/* 9 CNC-Machined Horizontal Intake Louver Blades (zero neon circles) */}
+        {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((row) => (
+          <mesh key={`louver-${row}`} position={[0, 0.125 + row * 0.02, 0.166]} material={mats.brushedMetal}>
+            <boxGeometry args={[0.122, 0.005, 0.006]} />
+          </mesh>
+        ))}
+        {/* Tactile Machined Power Button + Pinpoint Status LED & USB-C Port */}
+        <mesh position={[-0.042, 0.068, 0.165]} rotation={[Math.PI / 2, 0, 0]} material={mats.hardware}>
+          <cylinderGeometry args={[0.011, 0.011, 0.004, 18]} />
         </mesh>
-        {/* Front Mesh Airflow Dual Fan Halos */}
-        <mesh position={[0, 0.075, 0.192]}>
-          <torusGeometry args={[0.052, 0.004, 10, 28]} />
-          <meshBasicMaterial color={pcPoweredOff ? '#1B1F27' : accentHex} />
+        <mesh position={[-0.042, 0.068, 0.168]}>
+          <sphereGeometry args={[0.0026, 8, 8]} />
+          <meshBasicMaterial color={pcPoweredOff ? '#B45309' : accentHex} />
         </mesh>
-        <mesh position={[0, -0.065, 0.192]}>
-          <torusGeometry args={[0.052, 0.004, 10, 28]} />
-          <meshBasicMaterial color={pcPoweredOff ? '#1B1F27' : accentHex} />
+        <mesh position={[0.018, 0.068, 0.165]} material={mats.hardware}>
+          <boxGeometry args={[0.018, 0.005, 0.004]} />
+        </mesh>
+        {/* Smoked Glass Left Window Cavity with Internal GPU & Copper Heatpipe */}
+        <mesh position={[-0.079, 0.172, 0]} material={mats.brushedMetal}>
+          <boxGeometry args={[0.005, 0.245, 0.25]} />
+        </mesh>
+        <mesh position={[-0.083, 0.155, -0.005]} material={mats.brushedMetal}>
+          <boxGeometry args={[0.004, 0.026, 0.21]} />
+        </mesh>
+        <mesh position={[-0.084, 0.198, 0.01]} material={mats.copperAccent}>
+          <boxGeometry args={[0.004, 0.008, 0.18]} />
         </mesh>
       </group>
 
@@ -1073,7 +1227,7 @@ function StudioWorld({
         ))}
       </group>
 
-      {/* Floating Monograph Shelf (Opens Staggered Skills & Origin Dossier) */}
+      {/* Floating Monograph Shelf (Opens Extraordinary Interactive Engineering Codex) */}
       <group
         onClick={(e) => {
           e.stopPropagation();
@@ -1084,8 +1238,8 @@ function StudioWorld({
           e.stopPropagation();
           handleHover({
             target: 'bookshelf',
-            label: '[ SKILLS & RESUME ]',
-            hint: 'OPEN STAGGERED SKILLS GRID',
+            label: '[ ENGINEERING CODEX ]',
+            hint: 'OPEN INTERACTIVE SPRING LAB & FIELD LIBRARY',
             screenX: e.clientX,
             screenY: e.clientY,
           });
@@ -1101,6 +1255,63 @@ function StudioWorld({
         >
           <boxGeometry args={[1, 1, 1]} />
         </instancedMesh>
+        {/* Machined brass bookend cube on upper shelf right */}
+        <mesh position={[2.09, 1.725, -1.21]} material={mats.copperAccent} castShadow>
+          <boxGeometry args={[0.045, 0.045, 0.045]} />
+        </mesh>
+      </group>
+
+      {/* Hero Curriculum Vitae Hardcover Folio + Visible Silk Hanging Bookmark Thread (Downloads Real PDF CV) */}
+      <group
+        onClick={(e) => {
+          e.stopPropagation();
+          onPullResumeThread();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setThreadHovered(true);
+          handleHover({
+            target: 'resume-thread',
+            label: '[ CURRICULUM VITAE ]',
+            hint: 'PULL BOOKMARK THREAD · DOWNLOAD PDF CV',
+            screenX: e.clientX,
+            screenY: e.clientY,
+          });
+        }}
+        onPointerOut={() => {
+          setThreadHovered(false);
+          handleHover(null);
+        }}
+      >
+        {/* Signature Cream Cloth Resume Book Pulled Proud in Unobstructed Open Shelf Bay */}
+        <group ref={resumeFolioRef} position={[1.70, 1.285, -1.145]} rotation={[0, 0.08, 0]}>
+          <mesh material={mats.folioPaper} castShadow>
+            <boxGeometry args={[0.058, 0.27, 0.23]} />
+          </mesh>
+          <mesh position={[0, 0.04, 0.116]} material={mats.resumeThreadMat}>
+            <boxGeometry args={[0.058, 0.036, 0.004]} />
+          </mesh>
+          <mesh position={[0, -0.05, 0.116]} material={mats.copperAccent}>
+            <boxGeometry args={[0.058, 0.008, 0.004]} />
+          </mesh>
+        </group>
+
+        {/* Visible Silk Bookmark Thread Cascading Outside Shelf + Weighted Tab */}
+        <group ref={resumeThreadGroupRef} position={[1.70, 1.155, -1.13]}>
+          <mesh geometry={mergedGeoms.resumeThreadGeo} material={mats.resumeThreadMat} castShadow />
+          {/* Hanging Weighted Stitched Vermilion & Brass Bookmark Tag */}
+          <mesh position={[0.006, -0.34, 0.104]} material={mats.resumeThreadMat} castShadow>
+            <boxGeometry args={[0.028, 0.042, 0.006]} />
+          </mesh>
+          <mesh position={[0.006, -0.316, 0.104]} material={mats.copperAccent}>
+            <boxGeometry args={[0.032, 0.009, 0.008]} />
+          </mesh>
+          {/* Generous Invisible Hit Collider for Easy Thread Clicks */}
+          <mesh position={[0, -0.14, 0.06]} visible={false}>
+            <boxGeometry args={[0.16, 0.44, 0.18]} />
+            <meshBasicMaterial transparent opacity={0} />
+          </mesh>
+        </group>
       </group>
 
       {/* Kinetic Optical Mind Core Sculpture (or Drop-In Custom GLB Avatar) */}
@@ -1139,11 +1350,15 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
   const [coffeeQuoteOpen, setCoffeeQuoteOpen] = useState(false);
   const [coffeeBrewCount, setCoffeeBrewCount] = useState(() => Math.max(1, coffeeCount));
   const [coffeeBrewSeq, setCoffeeBrewSeq] = useState(0);
+  const [resumePullSeq, setResumePullSeq] = useState(0);
+  const [resumeToast, setResumeToast] = useState(false);
   const [avatarBubble, setAvatarBubble] = useState<string | null>(null);
   const [hoveredTarget, setHoveredTarget] = useState(false);
   const [scrollCueVisible, setScrollCueVisible] = useState(false);
   const avatarTimerRef = useRef<number | null>(null);
   const scrollCueTimerRef = useRef<number | null>(null);
+  const resumeToastTimerRef = useRef<number | null>(null);
+  const cvThreadDomRef = useRef<HTMLDivElement | null>(null);
 
   const handleForwardHover = useCallback(
     (info: RoomHoverInfo | null) => {
@@ -1157,6 +1372,7 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
     return () => {
       if (avatarTimerRef.current !== null) window.clearTimeout(avatarTimerRef.current);
       if (scrollCueTimerRef.current !== null) window.clearTimeout(scrollCueTimerRef.current);
+      if (resumeToastTimerRef.current !== null) window.clearTimeout(resumeToastTimerRef.current);
     };
   }, []);
 
@@ -1209,6 +1425,15 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
     setCoffeeQuoteOpen(true);
   }, [onIncrementCoffee]);
 
+  const triggerResumePull = useCallback(() => {
+    foley.playPaperFlick();
+    setResumePullSeq((seq) => seq + 1);
+    downloadResumePdf();
+    setResumeToast(true);
+    if (resumeToastTimerRef.current !== null) window.clearTimeout(resumeToastTimerRef.current);
+    resumeToastTimerRef.current = window.setTimeout(() => setResumeToast(false), 3000);
+  }, []);
+
   const showAvatarBubble = useCallback((caption: string) => {
     setAvatarBubble(caption);
     if (avatarTimerRef.current !== null) window.clearTimeout(avatarTimerRef.current);
@@ -1246,11 +1471,33 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
         <StudioWorld
           {...props}
           coffeeBrewSeq={coffeeBrewSeq}
+          resumePullSeq={resumePullSeq}
+          cvThreadDomRef={cvThreadDomRef}
           onTriggerCoffee={triggerCoffeePour}
+          onPullResumeThread={triggerResumePull}
           onHoverTarget={handleForwardHover}
           onAvatarBubble={showAvatarBubble}
         />
       </Canvas>
+
+      {/* Hanging Bookshelf Bookmark Thread Tag Button (Projected to 3D Silk Thread Tip) */}
+      {!paused && !diving && !scrollCueVisible && !coffeeQuoteOpen && (
+        <div
+          ref={cvThreadDomRef}
+          className="cv-thread-anchor"
+          style={{ opacity: 0 }}
+        >
+          <button
+            type="button"
+            onClick={triggerResumePull}
+            className="cv-thread-btn"
+            aria-label="Download Official Resume PDF via Bookmark Thread"
+          >
+            <span className="cv-thread-dot" aria-hidden="true" />
+            <span>DOWNLOAD CV ↓</span>
+          </button>
+        </div>
+      )}
 
       {/* Editorial Left-Side Hero Signature (pinned cleanly over studio negative space) */}
       {!diving && !paused && (
@@ -1454,13 +1701,13 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
                 },
                 {
                   num: '03',
-                  title: 'Bookshelf',
-                  detail: 'Skills Matrix & Engineering Stack',
-                  aria: 'Open Skills Section',
+                  title: 'Bookshelf Codex',
+                  detail: 'Interactive Spring Physics Lab & Field Library',
+                  aria: 'Open Studio Bookshelf Codex',
                   run: () => {
                     foley.playPaperFlick();
                     setScrollCueVisible(false);
-                    onOpenSkills();
+                    props.onOpenBookshelf();
                   },
                 },
                 {
@@ -1481,6 +1728,16 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
                   run: () => {
                     setScrollCueVisible(false);
                     triggerCoffeePour();
+                  },
+                },
+                {
+                  num: '06',
+                  title: 'Resume Bookmark Thread',
+                  detail: 'Download official Resume PDF',
+                  aria: 'Download Official Resume PDF',
+                  run: () => {
+                    setScrollCueVisible(false);
+                    triggerResumePull();
                   },
                 },
               ].map((row) => (
@@ -1543,6 +1800,29 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
         onNextBrew={triggerCoffeePour}
         onClose={() => setCoffeeQuoteOpen(false)}
       />
+
+      {resumeToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="comic-panel"
+          style={{
+            position: 'fixed',
+            top: 'max(78px, env(safe-area-inset-top))',
+            right: 'max(28px, env(safe-area-inset-right))',
+            zIndex: 55,
+            padding: '10px 14px',
+            borderColor: 'var(--accent-vermilion)',
+            backgroundColor: 'var(--bg-elevated)',
+            color: 'var(--ink)',
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.76rem',
+            fontWeight: 600,
+          }}
+        >
+          Downloading Nagarjuna_Shiva_A_Resume.pdf
+        </div>
+      )}
 
       {avatarBubble && (
         <div

@@ -10,6 +10,7 @@ import {
 } from '../components/ImageScatter';
 import { IconArrowLeft, IconCheck, IconCopy } from '../components/Icons';
 import { foley } from '../audio/foley';
+import { downloadResumePdf } from '../utils/resume';
 
 interface BrainCanvasProps {
   theme: ThemeMode;
@@ -244,14 +245,16 @@ export function BrainCanvas({
             window.open('https://www.linkedin.com/in/nagarjuna-shiva-a-34b35a217/', '_blank', 'noreferrer'),
         },
         {
-          id: 'contact-instagram',
-          title: 'Instagram @nagarjuna_shiva_',
-          subtitle: 'Motion reel · Madurai · Visuals',
-          badge: 'SOCIAL',
+          id: 'contact-cv',
+          title: 'Resume PDF (Download CV)',
+          subtitle: 'B.E. CSE · React, TypeScript & AI Workflows',
+          badge: 'CURRICULUM VITAE',
           accent: 'cyan',
-          visualId: 'contact-instagram',
-          onActivate: () =>
-            window.open('https://www.instagram.com/nagarjuna_shiva_?igsh=YWRrcXQweDBhcmhw', '_blank', 'noreferrer'),
+          visualId: 'resume-pdf',
+          onActivate: () => {
+            foley.playPaperFlick();
+            downloadResumePdf();
+          },
         },
       ];
 

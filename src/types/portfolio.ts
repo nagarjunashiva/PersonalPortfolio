@@ -12,6 +12,7 @@ export type RoomTargetId =
   | 'lamp'
   | 'window'
   | 'bookshelf'
+  | 'resume-thread'
   | 'mug'
   | null;
 
@@ -19,7 +20,7 @@ export type PreviewVariant =
   | 'shader-grid'
   | 'audio-reactive'
   | 'spatial-essay'
-  | 'timeline-cut'
+  | 'architecture-flow'
   | 'doc-splice'
   | 'kinetic-titles'
   | 'halftone-lab'
@@ -34,7 +35,7 @@ export interface ProjectMetric {
 export interface ProjectLink {
   label: string;
   href: string;
-  kind: 'live' | 'source' | 'reel';
+  kind: 'live' | 'source';
 }
 
 export interface ProjectItem {
