@@ -62,7 +62,7 @@ export default function App() {
     sourceRect: DOMRect | null;
   } | null>(null);
 
-  const [arsenalTab, setArsenalTab] = useState<'about' | 'contact' | null>(null);
+  const [contactOpen, setContactOpen] = useState(false);
   const [monitorPCOpen, setMonitorPCOpen] = useState(false);
   const [pcPoweredOff, setPcPoweredOff] = useState(false);
 
@@ -78,7 +78,7 @@ export default function App() {
     }
     setDiving(false);
     setSelectedCase(null);
-    setArsenalTab(null);
+    setContactOpen(false);
     setMonitorPCOpen(false);
     setActiveHub(null);
     setActiveView('room');
@@ -88,7 +88,7 @@ export default function App() {
     foley.playPaperFlick();
     setHoverInfo(null);
     setSelectedCase(null);
-    setArsenalTab(null);
+    setContactOpen(false);
     setMonitorPCOpen(false);
     setDiving(false);
     setActiveHub(hub);
@@ -100,7 +100,7 @@ export default function App() {
     foley.playPaperFlick();
     setHoverInfo(null);
     setSelectedCase(null);
-    setArsenalTab(null);
+    setContactOpen(false);
     setMonitorPCOpen(false);
     setDiving(false);
     setActiveView('skills');
@@ -136,8 +136,8 @@ export default function App() {
       if (monitorPCOpen) {
         return;
       }
-      if (arsenalTab) {
-        setArsenalTab(null);
+      if (contactOpen) {
+        setContactOpen(false);
         return;
       }
       if (diving) {
@@ -152,14 +152,14 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedCase, monitorPCOpen, arsenalTab, diving, activeView]);
+  }, [selectedCase, monitorPCOpen, contactOpen, diving, activeView]);
 
   const r3fPaused =
     activeView === 'brain' ||
     activeView === 'skills' ||
     monitorPCOpen ||
     Boolean(selectedCase) ||
-    Boolean(arsenalTab);
+    contactOpen;
 
   return (
     <>
@@ -182,10 +182,10 @@ export default function App() {
         onNavigateHome={handleNavigateHome}
         onNavigateHub={handleNavigateHub}
         onOpenSkills={handleOpenSkills}
-        onOpenArsenal={(tab) => {
+        onOpenContact={() => {
           foley.playPaperFlick();
           setHoverInfo(null);
-          setArsenalTab(tab);
+          setContactOpen(true);
         }}
       />
 
@@ -248,7 +248,7 @@ export default function App() {
           onExitToRoom={handleNavigateHome}
           onSelectProject={handleSelectProject}
           onOpenSkills={handleOpenSkills}
-          onOpenArsenal={(tab) => setArsenalTab(tab)}
+          onOpenContact={() => setContactOpen(true)}
         />
       )}
 
@@ -259,12 +259,12 @@ export default function App() {
           reducedMotion={reducedMotion}
           onExitToRoom={handleNavigateHome}
           onNavigateHub={handleNavigateHub}
-          onOpenContact={() => setArsenalTab('contact')}
+          onOpenContact={() => setContactOpen(true)}
         />
       )}
 
       {/* Desktop Diegetic X-Ray Cursor */}
-      {!isMobile && activeView === 'room' && !selectedCase && !arsenalTab && !monitorPCOpen && (
+      {!isMobile && activeView === 'room' && !selectedCase && !contactOpen && !monitorPCOpen && (
         <XRayCursor
           hoverInfo={hoverInfo}
           enabled={!diving}
@@ -310,14 +310,9 @@ export default function App() {
         />
       )}
 
-      {/* Origin, Skills Arsenal & Contact Drawer */}
-      {arsenalTab && (
-        <ArsenalDrawer
-          initialTab={arsenalTab}
-          coffeeCount={coffeeCount}
-          reducedMotion={reducedMotion}
-          onClose={() => setArsenalTab(null)}
-        />
+      {/* Contact Drawer */}
+      {contactOpen && (
+        <ArsenalDrawer onClose={() => setContactOpen(false)} />
       )}
     </>
   );

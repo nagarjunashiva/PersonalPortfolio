@@ -20,7 +20,7 @@ interface BrainCanvasProps {
   onExitToRoom: () => void;
   onSelectProject: (project: ProjectItem, sourceEl: HTMLElement | null) => void;
   onOpenSkills: () => void;
-  onOpenArsenal: (tab: 'about' | 'contact') => void;
+  onOpenContact: () => void;
 }
 
 /**
@@ -37,7 +37,6 @@ export function BrainCanvas({
   onExitToRoom,
   onSelectProject,
   onOpenSkills,
-  onOpenArsenal,
 }: BrainCanvasProps) {
   const [activeIndex, setActiveIndex] = useState<number>(() => {
     if (!initialHub) return 0;
@@ -93,7 +92,7 @@ export function BrainCanvas({
             badge: 'PHILOSOPHY',
             accent: 'vermilion',
             visualId: 'pixel-purpose',
-            onActivate: () => onOpenArsenal('about'),
+            onActivate: () => onOpenSkills(),
           },
           ...PORTFOLIO_PROFILE.services.map((srv, idx) => ({
             id: `srv-${srv.numeral}`,
@@ -102,7 +101,7 @@ export function BrainCanvas({
             badge: 'WHAT I DO',
             accent: (idx % 2 === 0 ? 'cyan' : 'vermilion') as 'cyan' | 'vermilion',
             visualId: serviceVisuals[idx] ?? 'web-design',
-            onActivate: () => onOpenArsenal('about'),
+            onActivate: () => onOpenSkills(),
           })),
         ];
 
@@ -184,7 +183,7 @@ export function BrainCanvas({
             badge: 'EXPERIENCE',
             accent: 'vermilion',
             visualId: 'freelance-deploy',
-            onActivate: () => onOpenArsenal('about'),
+            onActivate: () => onOpenSkills(),
           },
           {
             id: 'about-edu',
@@ -193,16 +192,16 @@ export function BrainCanvas({
             badge: 'EDUCATION',
             accent: 'cyan',
             visualId: 'education-degree',
-            onActivate: () => onOpenArsenal('about'),
+            onActivate: () => onOpenSkills(),
           },
           {
             id: 'about-quote',
             title: 'Web Developer Resume',
             subtitle: 'Summary, Projects, Education & Certifications',
-            badge: 'RESUME PDF',
+            badge: 'CREDENTIALS',
             accent: 'vermilion',
             visualId: 'quote-code',
-            onActivate: () => onOpenArsenal('about'),
+            onActivate: () => onOpenSkills(),
           },
         ];
 
@@ -264,7 +263,7 @@ export function BrainCanvas({
         cards: contactCards,
       };
     });
-  }, [copiedEmail, handleCopyEmail, onOpenArsenal, onOpenSkills, onSelectProject]);
+  }, [copiedEmail, handleCopyEmail, onOpenSkills, onSelectProject]);
 
   const activeChapter = chapters[activeIndex] ?? chapters[0];
 

@@ -24,7 +24,7 @@ interface EditorialHUDProps {
   onNavigateHome: () => void;
   onNavigateHub: (hub: HubId) => void;
   onOpenSkills: () => void;
-  onOpenArsenal: (tab: 'about' | 'contact') => void;
+  onOpenContact: () => void;
 }
 
 const istFormatter = new Intl.DateTimeFormat('en-IN', {
@@ -49,7 +49,7 @@ export function EditorialHUD({
   onNavigateHome,
   onNavigateHub,
   onOpenSkills,
-  onOpenArsenal,
+  onOpenContact,
 }: EditorialHUDProps) {
   const [nowDate, setNowDate] = useState<Date>(() => new Date());
 
@@ -273,16 +273,17 @@ export function EditorialHUD({
 
               <button
                 type="button"
-                onClick={() => onOpenArsenal('about')}
+                onClick={() => onNavigateHub('about')}
                 className="hud-link"
                 style={isMobile ? { fontSize: '0.78rem', padding: '4px 6px', minHeight: '40px' } : undefined}
+                aria-pressed={activeView === 'brain' && activeHub === 'about'}
               >
                 About
               </button>
 
               <button
                 type="button"
-                onClick={() => onOpenArsenal('contact')}
+                onClick={onOpenContact}
                 className="hud-link"
                 style={isMobile ? { fontSize: '0.78rem', padding: '4px 6px', minHeight: '40px' } : undefined}
               >

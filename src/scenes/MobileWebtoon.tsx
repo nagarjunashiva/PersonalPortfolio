@@ -626,11 +626,11 @@ export function MobileWebtoon({
                     type="button"
                     onClick={() => {
                       foley.playPaperFlick();
-                      onOpenArsenal('about');
+                      onOpenArsenal('contact');
                     }}
                     className="comic-btn"
                   >
-                    Full Skills & Resume
+                    Contact &amp; Links
                   </button>
                 </div>
               </div>
