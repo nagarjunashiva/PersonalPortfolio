@@ -362,13 +362,10 @@ export function MonitorTerminalModal({
       { id: 'notepad', label: 'Notepad', icon: <WindowsNotepadIcon size={28} />, run: () => openAppWindow('notepad') },
       { id: 'terminal', label: 'Terminal', icon: <WindowsTerminalIcon size={28} />, run: () => openAppWindow('terminal') },
       {
-        id: 'skills',
-        label: 'Skills Grid',
+        id: 'this-pc',
+        label: 'This PC',
         icon: <WindowsPcIcon size={28} />,
-        run: () => {
-          onClose();
-          onOpenSkills();
-        },
+        run: () => navigateFolder('this-pc'),
       },
       {
         id: 'theme',
@@ -377,7 +374,7 @@ export function MonitorTerminalModal({
         run: () => onToggleTheme(),
       },
     ],
-    [isDaylight, navigateFolder, onClose, onOpenSkills, onToggleTheme, openAppWindow]
+    [isDaylight, navigateFolder, onToggleTheme, openAppWindow]
   );
 
   const filteredPinned = useMemo(() => {
