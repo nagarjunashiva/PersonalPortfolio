@@ -147,3 +147,9 @@ export interface RoomHoverInfo {
   screenX: number;
   screenY: number;
 }
+
+export interface CoffeeQuoteItem {
+  quote: string;
+  author: string;
+  note: string;
+}

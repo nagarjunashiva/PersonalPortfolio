@@ -174,6 +174,36 @@ class FoleySynthesizer {
     osc.start(now);
     osc.stop(now + 0.12);
   }
+
+  playCeramicClink(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const tones: Array<{ freq: number; delay: number; dur: number; peak: number }> = [
+      { freq: 1480, delay: 0, dur: 0.18, peak: 0.055 },
+      { freq: 2210, delay: 0.015, dur: 0.22, peak: 0.042 },
+      { freq: 1760, delay: 0.085, dur: 0.24, peak: 0.036 },
+    ];
+
+    tones.forEach(({ freq, delay, dur, peak }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.94, now + delay + dur);
+
+      gain.gain.setValueAtTime(0.0008, now + delay);
+      gain.gain.exponentialRampToValueAtTime(peak, now + delay + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur + 0.02);
+    });
+  }
 }
 
 export const foley = new FoleySynthesizer();

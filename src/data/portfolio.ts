@@ -1,4 +1,4 @@
-import type { BrainHubMeta, PortfolioProfile, ProjectItem } from '../types/portfolio';
+import type { BrainHubMeta, CoffeeQuoteItem, PortfolioProfile, ProjectItem } from '../types/portfolio';
 
 export const PORTFOLIO_PROFILE: PortfolioProfile = {
   name: 'NAGARJUNA SHIVA A',
@@ -526,6 +526,39 @@ export const COFFEE_MUG_CAPTIONS: string[] = [
   'Session 04 — 11 live production builds deployed on Vercel.',
   'Session 05 — Open to Work · Madurai, Tamil Nadu.',
   'Session 06 — Designing & engineering intent-first interfaces.',
+];
+
+export const COFFEE_QUOTES: CoffeeQuoteItem[] = [
+  {
+    quote: 'Simplicity is about subtracting the obvious and adding the meaningful.',
+    author: 'John Maeda',
+    note: 'Single-origin pour-over · 09:00 AM studio calibration',
+  },
+  {
+    quote: 'Make it work, make it right, make it fast — then polish every single frame.',
+    author: 'Kent Beck',
+    note: 'Madurai roast · Clean React & TypeScript architecture',
+  },
+  {
+    quote: 'Code is like humor. When you have to explain it, it is probably broken.',
+    author: 'Cory House',
+    note: 'Double shot · Zero-bloat component discipline',
+  },
+  {
+    quote: 'Good design is as little design as possible. Less, but executed to perfection.',
+    author: 'Dieter Rams',
+    note: 'Filter brew · Precision geometry & intentional motion',
+  },
+  {
+    quote: 'Details are not the details. They make the design.',
+    author: 'Charles Eames',
+    note: 'Late-night espresso · 60fps interaction craft',
+  },
+  {
+    quote: 'First solve the problem. Then, write the cleanest code you can imagine.',
+    author: 'John Johnson',
+    note: 'Studio Reserve · 11 live production builds shipped',
+  },
 ];
 
 export const AVATAR_POKE_LINES: [string, string, string] = [

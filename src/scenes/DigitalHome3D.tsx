@@ -5,7 +5,7 @@ import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js'
 import gsap from 'gsap';
 import {
   AVATAR_POKE_LINES,
-  COFFEE_MUG_CAPTIONS,
+  COFFEE_QUOTES,
   PORTFOLIO_PROFILE,
 } from '../data/portfolio';
 import type {
@@ -23,6 +23,7 @@ import {
   createStudioEnvironmentTexture,
 } from '../three/screenTextures';
 import { AvatarRig } from './AvatarRig';
+import { CoffeeQuoteModal } from '../components/CoffeeQuoteModal';
 import { foley } from '../audio/foley';
 
 export interface DigitalHome3DProps {
@@ -169,8 +170,9 @@ function createArchitecturalSkyTexture(isDaylight: boolean): THREE.CanvasTexture
   return tex;
 }
 
-interface StudioWorldProps extends Omit<DigitalHome3DProps, 'coffeeCount'> {
-  onSipBubble: (caption: string) => void;
+interface StudioWorldProps extends Omit<DigitalHome3DProps, 'coffeeCount' | 'onIncrementCoffee'> {
+  coffeeBrewSeq: number;
+  onTriggerCoffee: () => void;
   onAvatarBubble: (caption: string) => void;
 }
 
@@ -181,7 +183,8 @@ function StudioWorld({
   pcPoweredOff = false,
   diving,
   reducedMotion,
-  onIncrementCoffee,
+  coffeeBrewSeq,
+  onTriggerCoffee,
   onToggleTheme,
   onToggleDebug,
   onOpenBookshelf,
@@ -190,7 +193,6 @@ function StudioWorld({
   onDiveComplete,
   onHoverTarget,
   onUpdateTelemetry,
-  onSipBubble,
   onAvatarBubble,
 }: StudioWorldProps) {
   const isDaylight = theme === 'daylight';
@@ -212,6 +214,8 @@ function StudioWorld({
   const slatsInstancedRef = useRef<THREE.InstancedMesh | null>(null);
   const keycapsInstancedRef = useRef<THREE.InstancedMesh | null>(null);
   const booksInstancedRef = useRef<THREE.InstancedMesh | null>(null);
+  const coffeeCupAnimRef = useRef<THREE.Group | null>(null);
+  const coffeePourBurstRef = useRef(0);
   const steamGroupRef = useRef<THREE.Group | null>(null);
 
   const timer = useMemo(() => {
@@ -629,11 +633,31 @@ function StudioWorld({
   }, [pokeStage, onAvatarBubble]);
 
   const handleCoffeeClick = useCallback(() => {
-    const next = onIncrementCoffee();
-    const caption = COFFEE_MUG_CAPTIONS[(next - 1) % COFFEE_MUG_CAPTIONS.length];
-    foley.playPaperFlick();
-    onSipBubble(caption);
-  }, [onIncrementCoffee, onSipBubble]);
+    onTriggerCoffee();
+  }, [onTriggerCoffee]);
+
+  useEffect(() => {
+    if (coffeeBrewSeq === 0 || !coffeeCupAnimRef.current) return;
+    coffeePourBurstRef.current = 1;
+    if (reducedMotion) return;
+
+    const cup = coffeeCupAnimRef.current;
+    gsap.killTweensOf(cup.position);
+    gsap.killTweensOf(cup.rotation);
+    gsap.killTweensOf(cup.scale);
+
+    const tl = gsap.timeline();
+    tl.to(cup.position, { y: 0.145, duration: 0.24, ease: 'power3.out' }, 0)
+      .to(cup.rotation, { z: -0.34, x: 0.14, y: 0.28, duration: 0.28, ease: 'power3.out' }, 0)
+      .to(cup.scale, { x: 1.07, y: 1.07, z: 1.07, duration: 0.22, ease: 'power2.out' }, 0)
+      .to(cup.position, { y: 0, duration: 0.56, ease: 'bounce.out' }, 0.36)
+      .to(cup.rotation, { z: 0, x: 0, y: 0, duration: 0.52, ease: 'elastic.out(1, 0.55)' }, 0.34)
+      .to(cup.scale, { x: 1, y: 1, z: 1, duration: 0.42, ease: 'power2.out' }, 0.36);
+
+    return () => {
+      tl.kill();
+    };
+  }, [coffeeBrewSeq, reducedMotion]);
 
   const fpsAccumulator = useRef({ frames: 0, time: 0, lastTick12: -1 });
 
@@ -655,15 +679,22 @@ function StudioWorld({
     if (tick12 !== acc.lastTick12) {
       acc.lastTick12 = tick12;
       codeScreen.update(tick12, isDaylight, !pcPoweredOff);
+    }
 
-      if (steamGroupRef.current && !reducedMotion) {
-        steamGroupRef.current.children.forEach((puff, i) => {
-          const cycle = ((tick12 + i * 4) % 12) / 12;
-          puff.position.y = 0.90 + cycle * 0.22;
-          puff.position.x = -0.16 + Math.sin(cycle * Math.PI * 2 + i) * 0.015;
-          puff.scale.setScalar(0.55 + (1 - cycle) * 0.45);
-        });
-      }
+    coffeePourBurstRef.current = Math.max(0, coffeePourBurstRef.current - delta * 0.55);
+    if (steamGroupRef.current && !reducedMotion) {
+      const burst = coffeePourBurstRef.current;
+      const speedBoost = 1 + burst * 1.4;
+      const liftRange = 0.24 + burst * 0.17;
+      const count = steamGroupRef.current.children.length;
+      steamGroupRef.current.children.forEach((puff, i) => {
+        const phase = ((elapsed * 0.48 * speedBoost + i / count) % 1 + 1) % 1;
+        puff.position.y = 0.89 + phase * liftRange;
+        puff.position.x = -0.16 + Math.sin(phase * Math.PI * 2 + i * 1.3) * (0.015 + burst * 0.012);
+        puff.position.z = 0.18 + Math.cos(phase * Math.PI * 2 + i * 0.9) * (0.008 + burst * 0.008);
+        const envelope = Math.sin(phase * Math.PI);
+        puff.scale.setScalar((0.45 + burst * 0.42) * envelope);
+      });
     }
 
     if (acc.time >= 0.35) {
@@ -1003,8 +1034,8 @@ function StudioWorld({
           e.stopPropagation();
           handleHover({
             target: 'mug',
-            label: '[ SESSION LOG ]',
-            hint: 'LOG STUDIO ESPRESSO',
+            label: '[ STUDIO ESPRESSO ]',
+            hint: 'POUR BREW & VIEW QUOTE',
             screenX: e.clientX,
             screenY: e.clientY,
           });
@@ -1014,21 +1045,30 @@ function StudioWorld({
         <mesh position={[0, 0.005, 0]} material={mats.hardware} receiveShadow>
           <cylinderGeometry args={[0.068, 0.068, 0.01, 32]} />
         </mesh>
-        <mesh position={[0, 0.055, 0]} material={mats.ceramic} castShadow>
-          <cylinderGeometry args={[0.044, 0.036, 0.092, 28]} />
-        </mesh>
-        <mesh position={[0, 0.098, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.038, 24]} />
-          <meshBasicMaterial color="#24130A" />
-        </mesh>
+        <group ref={coffeeCupAnimRef}>
+          <mesh position={[0, 0.055, 0]} material={mats.ceramic} castShadow>
+            <cylinderGeometry args={[0.044, 0.036, 0.092, 28]} />
+          </mesh>
+          <mesh position={[0.039, 0.056, 0]} rotation={[0, 0, -Math.PI / 2]} material={mats.ceramic} castShadow>
+            <torusGeometry args={[0.021, 0.0055, 10, 22, Math.PI]} />
+          </mesh>
+          <mesh position={[0, 0.098, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.038, 24]} />
+            <meshBasicMaterial color="#24130A" />
+          </mesh>
+          <mesh position={[0, 0.099, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.022, 0.036, 24]} />
+            <meshBasicMaterial color="#B7783C" transparent opacity={0.78} />
+          </mesh>
+        </group>
       </group>
 
-      {/* Subtle Rising Steam Wisps */}
+      {/* Dynamic Rising Steam Wisps */}
       <group ref={steamGroupRef}>
-        {[0, 1, 2].map((idx) => (
-          <mesh key={idx} position={[-0.16, 0.90 + idx * 0.06, 0.18]}>
-            <sphereGeometry args={[0.012, 10, 10]} />
-            <meshBasicMaterial color={isDaylight ? '#8E887E' : '#F2EFE9'} transparent opacity={0.22} />
+        {[0, 1, 2, 3, 4].map((idx) => (
+          <mesh key={idx} position={[-0.16, 0.89 + idx * 0.048, 0.18]}>
+            <sphereGeometry args={[0.013, 10, 10]} />
+            <meshBasicMaterial color={isDaylight ? '#8E887E' : '#F2EFE9'} transparent opacity={0.28} />
           </mesh>
         ))}
       </group>
@@ -1085,6 +1125,8 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
     paused,
     diving,
     isMobile = false,
+    coffeeCount,
+    onIncrementCoffee,
     onStartHeadDive,
     onOpenMonitorPC,
     onOpenSkills,
@@ -1094,11 +1136,12 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
     typeof window !== 'undefined' && (window.innerWidth < 900 || window.innerWidth < window.innerHeight * 1.02)
       ? PORTRAIT_CAMERA
       : REST_CAMERA;
-  const [sipBubble, setSipBubble] = useState<string | null>(null);
+  const [coffeeQuoteOpen, setCoffeeQuoteOpen] = useState(false);
+  const [coffeeBrewCount, setCoffeeBrewCount] = useState(() => Math.max(1, coffeeCount));
+  const [coffeeBrewSeq, setCoffeeBrewSeq] = useState(0);
   const [avatarBubble, setAvatarBubble] = useState<string | null>(null);
   const [hoveredTarget, setHoveredTarget] = useState(false);
   const [scrollCueVisible, setScrollCueVisible] = useState(false);
-  const sipTimerRef = useRef<number | null>(null);
   const avatarTimerRef = useRef<number | null>(null);
   const scrollCueTimerRef = useRef<number | null>(null);
 
@@ -1112,7 +1155,6 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
 
   useEffect(() => {
     return () => {
-      if (sipTimerRef.current !== null) window.clearTimeout(sipTimerRef.current);
       if (avatarTimerRef.current !== null) window.clearTimeout(avatarTimerRef.current);
       if (scrollCueTimerRef.current !== null) window.clearTimeout(scrollCueTimerRef.current);
     };
@@ -1159,11 +1201,13 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
     };
   }, [paused, diving]);
 
-  const showSipBubble = useCallback((caption: string) => {
-    setSipBubble(caption);
-    if (sipTimerRef.current !== null) window.clearTimeout(sipTimerRef.current);
-    sipTimerRef.current = window.setTimeout(() => setSipBubble(null), 3200);
-  }, []);
+  const triggerCoffeePour = useCallback(() => {
+    const next = onIncrementCoffee();
+    foley.playCeramicClink();
+    setCoffeeBrewCount(next);
+    setCoffeeBrewSeq((seq) => seq + 1);
+    setCoffeeQuoteOpen(true);
+  }, [onIncrementCoffee]);
 
   const showAvatarBubble = useCallback((caption: string) => {
     setAvatarBubble(caption);
@@ -1201,8 +1245,9 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
       >
         <StudioWorld
           {...props}
+          coffeeBrewSeq={coffeeBrewSeq}
+          onTriggerCoffee={triggerCoffeePour}
           onHoverTarget={handleForwardHover}
-          onSipBubble={showSipBubble}
           onAvatarBubble={showAvatarBubble}
         />
       </Canvas>
@@ -1428,6 +1473,16 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
                     props.onToggleTheme();
                   },
                 },
+                {
+                  num: '05',
+                  title: 'Studio Espresso',
+                  detail: 'Pour a fresh brew & studio quote',
+                  aria: 'Pour Studio Espresso Quote',
+                  run: () => {
+                    setScrollCueVisible(false);
+                    triggerCoffeePour();
+                  },
+                },
               ].map((row) => (
                 <button
                   key={row.num}
@@ -1478,29 +1533,16 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
         </div>
       )}
 
-      {/* Subtle Espresso / Pedestal Telemetry Readouts */}
-      {sipBubble && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="comic-panel"
-          style={{
-            position: 'fixed',
-            bottom: 'max(28px, env(safe-area-inset-bottom))',
-            right: 'max(28px, env(safe-area-inset-right))',
-            zIndex: 55,
-            padding: '10px 14px',
-            borderColor: 'var(--accent-vermilion)',
-            backgroundColor: 'var(--bg-elevated)',
-            color: 'var(--ink)',
-            fontFamily: 'var(--font-mono)',
-            fontSize: '0.76rem',
-            fontWeight: 600,
-          }}
-        >
-          {sipBubble}
-        </div>
-      )}
+      {/* Animated Studio Espresso Quote Pop-Up */}
+      <CoffeeQuoteModal
+        isOpen={!paused && !diving && coffeeQuoteOpen}
+        brewCount={coffeeBrewCount}
+        brewSeq={coffeeBrewSeq}
+        quoteItem={COFFEE_QUOTES[(Math.max(1, coffeeBrewCount) - 1) % COFFEE_QUOTES.length]}
+        reducedMotion={props.reducedMotion}
+        onNextBrew={triggerCoffeePour}
+        onClose={() => setCoffeeQuoteOpen(false)}
+      />
 
       {avatarBubble && (
         <div
