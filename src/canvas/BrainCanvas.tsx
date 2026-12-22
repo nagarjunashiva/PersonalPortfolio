@@ -6,7 +6,6 @@ import {
   ImageScatter,
   type ScatterCardItem,
   type ScatterChapter,
-  type ScatterVisualId,
 } from '../components/ImageScatter';
 import { IconArrowLeft, IconCheck, IconCopy } from '../components/Icons';
 import { foley } from '../audio/foley';
@@ -27,7 +26,7 @@ interface BrainCanvasProps {
 /**
  * Spatial Archive view powered by VengeanceUI ImageScatter over AnimatedRays.
  * Presents all 11 live deployed projects cleanly across Flagship Products & Web Systems Archive
- * plus Philosophy, Skills (linking to full interactive Skills section), About & Contact.
+ * plus Skills (linking to interactive MagneticSpotlightMarquee Skills section), About & Contact.
  */
 export function BrainCanvas({
   theme,
@@ -80,38 +79,6 @@ export function BrainCanvas({
           heading: hub.title,
           subline: hub.subtitle,
           cards,
-        };
-      }
-
-      if (hub.id === 'philosophy') {
-        const serviceVisuals: ScatterVisualId[] = ['web-design', 'web-dev', 'app-design'];
-        const philosophyCards: ScatterCardItem[] = [
-          {
-            id: 'phil-design-develop',
-            title: 'Every Pixel Serves a Purpose',
-            subtitle: 'Dedicated problem-solving & drive for excellence',
-            badge: 'PHILOSOPHY',
-            accent: 'vermilion',
-            visualId: 'pixel-purpose',
-            onActivate: () => onOpenSkills(),
-          },
-          ...PORTFOLIO_PROFILE.services.map((srv, idx) => ({
-            id: `srv-${srv.numeral}`,
-            title: `${srv.numeral}. ${srv.title}`,
-            subtitle: srv.description,
-            badge: 'WHAT I DO',
-            accent: (idx % 2 === 0 ? 'cyan' : 'vermilion') as 'cyan' | 'vermilion',
-            visualId: serviceVisuals[idx] ?? 'web-design',
-            onActivate: () => onOpenSkills(),
-          })),
-        ];
-
-        return {
-          id: hub.id,
-          code: hub.code,
-          heading: hub.title,
-          subline: hub.subtitle,
-          cards: philosophyCards,
         };
       }
 

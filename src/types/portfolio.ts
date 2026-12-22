@@ -2,7 +2,7 @@ export type ThemeMode = '2am' | 'daylight';
 
 export type AppView = 'cold-open' | 'room' | 'brain' | 'skills' | 'arsenal';
 
-export type HubId = 'projects' | 'projects-ii' | 'philosophy' | 'skills' | 'about' | 'contact';
+export type HubId = 'projects' | 'projects-ii' | 'skills' | 'about' | 'contact';
 
 export type RoomTargetId =
   | 'head'
@@ -117,7 +117,6 @@ export interface PortfolioProfile {
   phone: string;
   portfolioUrl: string;
   headline: string;
-  philosophy: string;
   quote: {
     text: string;
     author: string;

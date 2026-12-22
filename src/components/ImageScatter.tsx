@@ -198,7 +198,7 @@ function getOrbitPlacement(
 }
 
 /**
- * Semantic, 1:1 visual illustrations tailored exclusively to each Philosophy, About, or Contact card,
+ * Semantic, 1:1 visual illustrations tailored exclusively to each Skills, About, or Contact card,
  * paired with real PNG app screenshots for Featured Work cards.
  */
 function ScatterCardVisual({ card }: { card: ScatterCardItem }) {

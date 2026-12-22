@@ -184,25 +184,6 @@ export function MobileWebtoon({
       >
         <AnimatedRays theme={theme} opacity={0.34} />
         <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: '22px' }}>
-      {/* Philosophy Manifesto Section */}
-      <section
-        className="atelier-mobile-block"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-          paddingBottom: '14px',
-          borderBottom: '1px solid var(--panel-stroke)',
-        }}
-      >
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--accent-vermilion)', fontWeight: 700 }}>
-          PHILOSOPHY · DESIGN / DEVELOP
-        </span>
-        <p style={{ fontSize: '0.92rem', lineHeight: 1.58, color: 'var(--ink)' }}>
-          {PORTFOLIO_PROFILE.philosophy}
-        </p>
-      </section>
-
       {/* Featured Work Archive — 5 Live Builds */}
       <section
         className="atelier-mobile-block"
@@ -223,7 +204,7 @@ export function MobileWebtoon({
           </div>
           <button
             type="button"
-            onClick={() => openDeckWithTransition('philosophy')}
+            onClick={() => openDeckWithTransition('projects')}
             className="hud-link"
             style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--accent-cyan)' }}
           >
@@ -486,7 +467,6 @@ export function MobileWebtoon({
                 const shortLabel: Record<HubId, string> = {
                   projects: 'Set I',
                   'projects-ii': 'Set II',
-                  philosophy: 'Craft',
                   skills: 'Skills',
                   about: 'About',
                   contact: 'Contact',
@@ -575,7 +555,7 @@ export function MobileWebtoon({
                   Open Skills Section -&gt;
                 </button>
               </div>
-            ) : activeHub === 'contact' || activeHub === 'about' || activeHub === 'philosophy' ? (
+            ) : activeHub === 'contact' || activeHub === 'about' ? (
               <div
                 className="comic-panel"
                 style={{
@@ -590,17 +570,15 @@ export function MobileWebtoon({
               >
                 <div>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--accent-vermilion)', fontWeight: 700 }}>
-                    {activeHub === 'philosophy' ? 'PHILOSOPHY' : activeHub === 'about' ? 'ABOUT & SKILLS' : 'GET IN TOUCH'}
+                    {activeHub === 'about' ? 'ABOUT & SKILLS' : 'GET IN TOUCH'}
                   </span>
                   <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.45rem', lineHeight: 1.08, marginTop: '6px' }}>
-                    {activeHub === 'philosophy'
-                      ? 'Every pixel serves a purpose.'
-                      : activeHub === 'about'
-                        ? 'Crafting at the intersection of design & engineering'
-                        : "Let's build something great"}
+                    {activeHub === 'about'
+                      ? 'Crafting at the intersection of design & engineering'
+                      : "Let's build something great"}
                   </h2>
                   <p style={{ color: 'var(--ink-body)', marginTop: '10px', fontSize: '0.92rem', lineHeight: 1.55 }}>
-                    {activeHub === 'philosophy' ? PORTFOLIO_PROFILE.philosophy : PORTFOLIO_PROFILE.bio[0]}
+                    {PORTFOLIO_PROFILE.bio[0]}
                   </p>
                   <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--accent-cyan)', marginTop: '10px' }}>
                     {PORTFOLIO_PROFILE.education.degree} · {PORTFOLIO_PROFILE.education.score}

@@ -253,16 +253,6 @@ export function EditorialHUD({
 
               <button
                 type="button"
-                onClick={() => onNavigateHub('philosophy')}
-                className="hud-link"
-                style={isMobile ? { fontSize: '0.78rem', padding: '4px 6px', minHeight: '40px' } : undefined}
-                aria-pressed={activeView === 'brain' && activeHub === 'philosophy'}
-              >
-                Philosophy
-              </button>
-
-              <button
-                type="button"
                 onClick={onOpenSkills}
                 className="hud-link"
                 style={isMobile ? { fontSize: '0.78rem', padding: '4px 6px', minHeight: '40px' } : undefined}

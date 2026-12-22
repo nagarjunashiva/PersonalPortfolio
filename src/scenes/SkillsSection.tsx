@@ -1,8 +1,8 @@
 import { foley } from '../audio/foley';
 import { AnimatedRays } from '../components/AnimatedRays';
-import { StaggeredSkillsGrid } from '../components/StaggeredSkillsGrid';
+import { MagneticSpotlightMarquee } from '../components/MagneticSpotlightMarquee';
 import { IconArrowLeft, IconExternal } from '../components/Icons';
-import { PORTFOLIO_PROFILE } from '../data/portfolio';
+import { PORTFOLIO_PROFILE, PORTFOLIO_PROJECTS } from '../data/portfolio';
 import type { HubId, ThemeMode } from '../types/portfolio';
 
 interface SkillsSectionProps {
@@ -111,51 +111,13 @@ export function SkillsSection({
           </div>
         </header>
 
-        {/* Interactive VengeanceUI Staggered Skills & Pillar Bento */}
-        <StaggeredSkillsGrid centerText="SKILLS" inModal reducedMotion={reducedMotion} />
-
-        {/* Categorized Technical Stack Grid */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-            gap: '14px',
-          }}
-        >
-          {PORTFOLIO_PROFILE.skillGroups.map((group) => (
-            <article
-              key={group.category}
-              className="comic-panel"
-              style={{
-                padding: '18px',
-                backgroundColor: 'var(--bg-paper)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
-              }}
-            >
-              <h2
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
-                  color: 'var(--accent-vermilion)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                }}
-              >
-                {group.category}
-              </h2>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
-                {group.items.map((item) => (
-                  <span key={item} className="comic-chip">
-                    {item}
-                  </span>
-                ))}
-              </div>
-            </article>
-          ))}
-        </div>
+        {/* Interactive VengeanceUI Magnetic Spotlight Marquee & Skills Arsenal */}
+        <MagneticSpotlightMarquee
+          projects={PORTFOLIO_PROJECTS}
+          skillGroups={PORTFOLIO_PROFILE.skillGroups}
+          reducedMotion={reducedMotion}
+          onInspectProjects={() => onNavigateHub('projects')}
+        />
 
         {/* What I Do — 3 Core Practices */}
         <div

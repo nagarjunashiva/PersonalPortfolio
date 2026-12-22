@@ -11,8 +11,6 @@ export const PORTFOLIO_PROFILE: PortfolioProfile = {
   portfolioUrl: 'https://personalportfolio-smoky-kappa.vercel.app',
   headline:
     'Computer Science graduate (7.9 CGPA) and Web Developer specializing in modern React/TypeScript web applications, RESTful API integration, and AI-assisted development workflows.',
-  philosophy:
-    'With a dedicated approach to problem-solving and a drive for excellence — I create visually engaging and user-centered designs that enhance the overall experience. Every pixel serves a purpose. Every interaction tells a story.',
   quote: {
     text: '"Code is like humor. When you have to explain it, it\'s bad."',
     author: 'Cory House',
@@ -126,15 +124,6 @@ export const BRAIN_HUBS: BrainHubMeta[] = [
     subtitle: 'Food Delivery, Grievance Portal, Gym, WeatherWise & Tic Tac Toe',
     accent: 'vermilion',
     anchorX: -120,
-    anchorY: -145,
-  },
-  {
-    id: 'philosophy',
-    code: 'DESIGN / DEVELOP',
-    title: 'Philosophy',
-    subtitle: 'Every pixel serves a purpose. Every interaction tells a story.',
-    accent: 'vermilion',
-    anchorX: 250,
     anchorY: -145,
   },
   {
@@ -515,8 +504,8 @@ export const PORTFOLIO_PROJECTS: ProjectItem[] = [
 ];
 
 export const COFFEE_MUG_CAPTIONS: string[] = [
-  'Session 01 — Every pixel serves a purpose.',
-  'Session 02 — Every interaction tells a story.',
+  'Session 01 — Clean React & TypeScript architecture.',
+  'Session 02 — Every interaction built with intent.',
   'Session 03 — Code is like humor. When you have to explain it, it is bad.',
   'Session 04 — 11 live production builds deployed on Vercel.',
   'Session 05 — Open to Work · Madurai, Tamil Nadu.',
@@ -557,7 +546,7 @@ export const COFFEE_QUOTES: CoffeeQuoteItem[] = [
 ];
 
 export const AVATAR_POKE_LINES: [string, string, string] = [
-  'Optical Core — Click the geodesic glass core to explore all 11 Deployed Builds, Philosophy & Contact.',
+  'Optical Core — Click the geodesic glass core to explore all 11 Deployed Builds, Skills & Contact.',
   'Windows 11 PC — Click the widescreen monitor or desktop tower to open 3D Project Books & 2 Arcade Games.',
   'Calibrating optical gimbals — Returning cursor lock in 6 seconds.',
 ];
