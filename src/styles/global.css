@@ -760,6 +760,16 @@ html[data-debug='true'] [data-blueprint]::after {
   }
 }
 
+@keyframes win-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.win-boot-spinner {
+  animation: win-spin 780ms linear infinite;
+}
+
 /* Realistic Windows PC Physical Monitor Chin & Stand */
 .win-pc-bezel {
   border-radius: 12px;

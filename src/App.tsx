@@ -65,6 +65,7 @@ export default function App() {
 
   const [arsenalTab, setArsenalTab] = useState<'about' | 'contact' | null>(null);
   const [monitorPCOpen, setMonitorPCOpen] = useState(false);
+  const [pcPoweredOff, setPcPoweredOff] = useState(false);
 
   const handleColdOpenDone = useCallback(() => {
     markColdOpenComplete();
@@ -214,6 +215,7 @@ export default function App() {
         <LazyDigitalHome3D
           theme={theme}
           debugMode={debugMode}
+          pcPoweredOff={pcPoweredOff}
           isMobile={isMobile}
           paused={r3fPaused}
           diving={diving}
@@ -285,6 +287,13 @@ export default function App() {
         <MonitorTerminalModal
           theme={theme}
           sfxEnabled={sfxEnabled}
+          bootFromPowerOff={pcPoweredOff}
+          reducedMotion={reducedMotion}
+          onBootComplete={() => setPcPoweredOff(false)}
+          onShutdown={() => {
+            setPcPoweredOff(true);
+            setMonitorPCOpen(false);
+          }}
           onToggleSfx={toggleSfx}
           onToggleTheme={toggleTheme}
           onClose={() => setMonitorPCOpen(false)}

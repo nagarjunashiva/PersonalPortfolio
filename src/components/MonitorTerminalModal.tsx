@@ -21,10 +21,15 @@ import {
 } from './win11/WinIcons';
 import { NotepadApp, TerminalApp } from './win11/WinApps';
 import { BooksShowcase, type BookCfg } from './win11/BooksShowcase';
+import { KineticTextLoader } from './KineticTextLoader';
 
 export interface MonitorTerminalModalProps {
   theme: ThemeMode;
   sfxEnabled: boolean;
+  bootFromPowerOff?: boolean;
+  reducedMotion?: boolean;
+  onBootComplete?: () => void;
+  onShutdown?: () => void;
   onToggleSfx: () => void;
   onToggleTheme: () => void;
   onClose: () => void;
@@ -34,6 +39,7 @@ export interface MonitorTerminalModalProps {
 }
 
 type WinAppId = 'explorer' | 'projects' | 'dino' | 'breaker' | 'notepad' | 'terminal';
+type PowerPhase = 'booting' | 'on' | 'shutting-down' | 'off';
 type ExplorerFolder = 'games' | 'desktop' | 'documents' | 'pictures' | 'this-pc' | 'recycle-bin';
 
 const PROJECT_BOOK_PALETTES = [
@@ -81,6 +87,10 @@ const FOLDER_META: Record<ExplorerFolder, { label: string; path: string }> = {
 export function MonitorTerminalModal({
   theme,
   sfxEnabled,
+  bootFromPowerOff = false,
+  reducedMotion = false,
+  onBootComplete,
+  onShutdown,
   onToggleSfx,
   onToggleTheme,
   onClose,
@@ -90,12 +100,49 @@ export function MonitorTerminalModal({
 }: MonitorTerminalModalProps) {
   const isDaylight = theme === 'daylight';
 
-  const [activeApp, setActiveApp] = useState<WinAppId | null>('explorer');
+  const [powerPhase, setPowerPhase] = useState<PowerPhase>(bootFromPowerOff ? 'booting' : 'on');
+  const [activeApp, setActiveApp] = useState<WinAppId | null>(null);
   const [minimized, setMinimized] = useState(false);
   const [maximized, setMaximized] = useState(false);
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [startQuery, setStartQuery] = useState('');
   const [wifiOnline, setWifiOnline] = useState(true);
+  const shutdownTimersRef = useRef<number[]>([]);
+
+  const handleShutdown = useCallback(() => {
+    if (powerPhase !== 'on') return;
+    foley.playPaperFlick();
+    setStartMenuOpen(false);
+    setPowerPhase('shutting-down');
+    const t1 = window.setTimeout(() => {
+      setPowerPhase('off');
+    }, reducedMotion ? 180 : 620);
+    const t2 = window.setTimeout(() => {
+      if (onShutdown) onShutdown();
+      else onClose();
+    }, reducedMotion ? 320 : 1080);
+    shutdownTimersRef.current.push(t1, t2);
+  }, [powerPhase, reducedMotion, onShutdown, onClose]);
+
+  useEffect(() => {
+    return () => {
+      shutdownTimersRef.current.forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
+
+  useEffect(() => {
+    if (powerPhase !== 'booting') return;
+    const bootDelay = reducedMotion ? 850 : 2200;
+    const id = window.setTimeout(() => {
+      foley.playComicPop();
+      setActiveApp(null);
+      setMinimized(false);
+      setStartMenuOpen(false);
+      setPowerPhase('on');
+      onBootComplete?.();
+    }, bootDelay);
+    return () => window.clearTimeout(id);
+  }, [powerPhase, reducedMotion, onBootComplete]);
 
   const [folderHistory, setFolderHistory] = useState<ExplorerFolder[]>(['desktop']);
   const [historyIdx, setHistoryIdx] = useState(0);
@@ -172,6 +219,8 @@ export function MonitorTerminalModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
+      // Non-skippable boot & shutdown sequences block Escape
+      if (powerPhase !== 'on') return;
       const openBookClose = document.querySelector(
         '.bs-showcase[data-state="detail"] .bs-close-btn'
       ) as HTMLElement | null;
@@ -184,9 +233,9 @@ export function MonitorTerminalModal({
         setStartMenuOpen(false);
         return;
       }
-      if (activeApp && activeApp !== 'explorer' && !minimized) {
+      if (activeApp && !minimized) {
         foley.playPaperFlick();
-        setActiveApp('explorer');
+        setActiveApp(null);
         return;
       }
       if (maximized) {
@@ -197,7 +246,7 @@ export function MonitorTerminalModal({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [activeApp, minimized, maximized, startMenuOpen, onClose]);
+  }, [powerPhase, activeApp, minimized, maximized, startMenuOpen, onClose]);
 
   const handleTitlePointerDown = (e: React.PointerEvent) => {
     if (maximized || window.innerWidth < 768) return;
@@ -317,8 +366,11 @@ export function MonitorTerminalModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Windows Desktop File Explorer — Games"
-      onClick={onClose}
+      aria-label="Windows 11 Workstation PC Monitor"
+      onClick={() => {
+        if (powerPhase !== 'on') return;
+        onClose();
+      }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -384,6 +436,81 @@ export function MonitorTerminalModal({
             justifyContent: maximized ? 'stretch' : 'center',
           }}
         >
+          {/* Non-skippable Portfolio Loading Boot Screen inside Monitor */}
+          {powerPhase === 'booting' && (
+            <div
+              role="status"
+              aria-live="polite"
+              aria-label="Portfolio workstation booting"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 40,
+                backgroundColor: 'var(--bg-void)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '18px',
+                padding: '24px',
+              }}
+            >
+              <KineticTextLoader text="Loading" />
+              <div
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.76rem',
+                  fontWeight: 600,
+                  letterSpacing: '0.16em',
+                  color: 'var(--ink-muted)',
+                  textAlign: 'center',
+                }}
+              >
+                {PORTFOLIO_PROFILE.name} · {PORTFOLIO_PROFILE.birthDate} · MADURAI
+              </div>
+            </div>
+          )}
+
+          {/* Windows Shutdown / Screen Powered-Off Overlay */}
+          {(powerPhase === 'shutting-down' || powerPhase === 'off') && (
+            <div
+              role="status"
+              aria-live="polite"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 45,
+                backgroundColor: powerPhase === 'off' ? '#020305' : '#081022',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '12px',
+                color: '#F8FAFC',
+                transition: 'background-color 260ms ease',
+              }}
+            >
+              {powerPhase === 'shutting-down' && (
+                <>
+                  <div
+                    className="win-boot-spinner"
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '999px',
+                      border: '2.5px solid rgba(56, 189, 248, 0.25)',
+                      borderTopColor: '#38BDF8',
+                    }}
+                  />
+                  <span style={{ fontSize: '0.96rem', fontWeight: 600, letterSpacing: '0.02em' }}>
+                    Shutting down...
+                  </span>
+                </>
+              )}
+            </div>
+          )}
           {/* Real Interactive Desktop Icons Layer (always clickable on desktop behind or when window minimized!) */}
           {!maximized && (
             <div
@@ -835,6 +962,7 @@ export function MonitorTerminalModal({
                       onOpenSkills={onOpenSkills}
                       onOpenArchive={() => onOpenArchive('projects')}
                       onExitPC={onClose}
+                      onShutdownPC={handleShutdown}
                     />
                   ) : currentFolder === 'games' ? (
                     <div
@@ -1185,19 +1313,19 @@ export function MonitorTerminalModal({
                 <span style={{ fontWeight: 600 }}>{PORTFOLIO_PROFILE.name}</span>
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={handleShutdown}
                   style={{
-                    padding: '5px 10px',
+                    padding: '6px 12px',
                     borderRadius: '4px',
                     border: `1px solid ${winBorder}`,
                     backgroundColor: '#C42B1C',
                     color: '#FFFFFF',
-                    fontSize: '0.72rem',
+                    fontSize: '0.74rem',
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
-                  Shut down / 3D Studio
+                  Shut down
                 </button>
               </div>
             </div>
@@ -1205,6 +1333,7 @@ export function MonitorTerminalModal({
         </div>
 
         {/* Bottom Windows 11 Taskbar */}
+        {powerPhase === 'on' && (
         <footer
           className="win-taskbar"
           style={{
@@ -1354,23 +1483,30 @@ export function MonitorTerminalModal({
             </div>
           </div>
         </footer>
+        )}
 
-        {/* Physical Monitor Chin Bezel + Windows Logo + Power LED */}
+        {/* Physical Monitor Chin Bezel + Windows Logo + Dynamic Power LED */}
         <div className="win-pc-chin" aria-hidden="true">
           <span>WORKSTATION · 27&quot; QHD IPS</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#cbd5e1' }}>
-            <span style={{ width: '6px', height: '6px', background: '#38BDF8', display: 'inline-block' }} />
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: powerPhase === 'off' ? '#475569' : '#cbd5e1' }}>
+            <span style={{ width: '6px', height: '6px', background: powerPhase === 'off' ? '#334155' : '#38BDF8', display: 'inline-block' }} />
             <span>WINDOWS 11 PC</span>
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>PWR</span>
+            <span>{powerPhase === 'off' ? 'STBY' : powerPhase === 'shutting-down' ? 'DOWN' : 'PWR'}</span>
             <span
               style={{
                 width: '6px',
                 height: '6px',
                 borderRadius: '999px',
-                backgroundColor: '#22C55E',
-                boxShadow: '0 0 6px #22C55E',
+                backgroundColor:
+                  powerPhase === 'off' ? '#F59E0B' : powerPhase === 'shutting-down' ? '#EF4444' : '#22C55E',
+                boxShadow:
+                  powerPhase === 'off'
+                    ? '0 0 5px #F59E0B'
+                    : powerPhase === 'shutting-down'
+                      ? '0 0 6px #EF4444'
+                      : '0 0 6px #22C55E',
                 display: 'inline-block',
               }}
             />

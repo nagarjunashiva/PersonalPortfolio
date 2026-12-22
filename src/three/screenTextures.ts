@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 export interface AnimatedScreenTexture {
   texture: THREE.CanvasTexture;
-  update: (tickIndex: number, isDaylight: boolean) => void;
+  update: (tickIndex: number, isDaylight: boolean, poweredOn?: boolean) => void;
   dispose: () => void;
 }
 
@@ -52,14 +52,42 @@ export function createCodeScreenTexture(): AnimatedScreenTexture {
 
   let lastFrameKey = '';
 
-  const update = (tickIndex: number, isDaylight: boolean) => {
+  const update = (tickIndex: number, isDaylight: boolean, poweredOn = true) => {
     const timeLabel = clockFmt.format(new Date());
     const pulse = tickIndex % 24 < 12 ? 0 : 1;
-    const key = `${timeLabel}-${pulse}-${isDaylight ? 'd' : 'n'}`;
+    const key = poweredOn
+      ? `on-${timeLabel}-${pulse}-${isDaylight ? 'd' : 'n'}`
+      : 'off-standby';
     if (!ctx || key === lastFrameKey) return;
     lastFrameKey = key;
 
-    // 1. Authentic Windows 11 Bloom Wallpaper Base
+    if (!poweredOn) {
+      // Matte black powered-off display glass with subtle standby indicator
+      const offGrad = ctx.createLinearGradient(0, 0, 1024, 540);
+      offGrad.addColorStop(0, '#07090E');
+      offGrad.addColorStop(0.55, '#040507');
+      offGrad.addColorStop(1, '#020203');
+      ctx.fillStyle = offGrad;
+      ctx.fillRect(0, 0, 1024, 540);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(420, 0);
+      ctx.lineTo(140, 540);
+      ctx.lineTo(0, 540);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+      ctx.font = '600 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('PC SHUT DOWN · CLICK MONITOR TO POWER ON', 512, 274);
+      texture.needsUpdate = true;
+      return;
+    }
+
+    // 1. Authentic Windows 11 Bloom Wallpaper Base (Home Screen — zero open folders)
     const bgGrad = ctx.createLinearGradient(0, 0, 1024, 540);
     if (isDaylight) {
       bgGrad.addColorStop(0, '#E2EEFF');
@@ -163,60 +191,14 @@ export function createCodeScreenTexture(): AnimatedScreenTexture {
     ctx.fillStyle = iconText;
     ctx.fillText('Recycle Bin', 52, 344);
 
-    // 3. Central Windows 11 Explorer + Showcase Card Window
-    const winX = 240;
-    const winY = 66;
-    const winW = 590;
-    const winH = 368;
-    ctx.fillStyle = isDaylight ? 'rgba(255,255,255,0.94)' : 'rgba(26, 28, 35, 0.94)';
-    ctx.beginPath();
-    ctx.roundRect(winX, winY, winW, winH, 10);
-    ctx.fill();
-    ctx.strokeStyle = isDaylight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Titlebar
-    ctx.fillStyle = isDaylight ? '#EFF3F8' : '#242731';
-    ctx.beginPath();
-    ctx.roundRect(winX, winY, winW, 44, [10, 10, 0, 0]);
-    ctx.fill();
-    ctx.textAlign = 'left';
-    ctx.fillStyle = isDaylight ? '#0F172A' : '#F8FAFC';
-    ctx.font = '600 15px sans-serif';
-    ctx.fillText('Workstation  —  File Explorer', winX + 18, winY + 27);
-
-    // Minimize / Maximize / Close controls
-    ctx.fillStyle = isDaylight ? '#475569' : '#94A3B8';
-    ctx.fillRect(winX + winW - 84, winY + 22, 12, 2);
-    ctx.strokeRect(winX + winW - 58, winY + 16, 11, 11);
-    ctx.fillStyle = '#EF4444';
-    ctx.fillRect(winX + winW - 32, winY + 16, 11, 11);
-
-    // Three Crisp Desktop Icons Inside Explorer
-    drawWinFolder(ctx, winX + 54, winY + 96, 86, 68);
-    drawWinFolder(ctx, winX + 244, winY + 96, 86, 68);
-    ctx.fillStyle = '#0EA5E9';
-    ctx.beginPath();
-    ctx.roundRect(winX + 434, winY + 96, 38, 68, 5);
-    ctx.fill();
-    ctx.fillStyle = '#FF4B2B';
-    ctx.beginPath();
-    ctx.roundRect(winX + 478, winY + 96, 38, 68, 5);
-    ctx.fill();
-
-    ctx.fillStyle = isDaylight ? '#0F172A' : '#F1F5F9';
-    ctx.font = '600 14px sans-serif';
+    // 3. Clean Desktop Clock Widget on Center-Right Bloom Space (Home Screen)
     ctx.textAlign = 'center';
-    ctx.fillText('Dino Runner', winX + 97, winY + 190);
-    ctx.fillText('Block Breaker', winX + 287, winY + 190);
-    ctx.fillText('3D Books (11)', winX + 475, winY + 190);
-
-    // Address / hint footer inside Explorer
-    ctx.fillStyle = isDaylight ? '#64748B' : '#94A3B8';
-    ctx.font = '13px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('This PC > Desktop  ·  Click monitor or PC tower to interact', winX + 22, winY + winH - 22);
+    ctx.fillStyle = isDaylight ? 'rgba(15, 23, 42, 0.78)' : 'rgba(248, 250, 252, 0.88)';
+    ctx.font = '700 44px sans-serif';
+    ctx.fillText(timeLabel, 558, 212);
+    ctx.font = '600 13px sans-serif';
+    ctx.fillStyle = isDaylight ? 'rgba(30, 41, 59, 0.65)' : 'rgba(203, 213, 225, 0.72)';
+    ctx.fillText('WINDOWS 11 HOME · CLICK SCREEN TO ENTER', 558, 242);
 
     // 4. Authentic Windows 11 Frosted Bottom Taskbar
     ctx.fillStyle = isDaylight ? 'rgba(241, 245, 249, 0.92)' : 'rgba(17, 21, 31, 0.92)';
@@ -244,10 +226,8 @@ export function createCodeScreenTexture(): AnimatedScreenTexture {
     ctx.textAlign = 'left';
     ctx.fillText('Search', 442, 517);
 
-    // Explorer icon (active indicator line)
+    // Explorer icon
     drawWinFolder(ctx, 536, 500, 28, 22);
-    ctx.fillStyle = '#38BDF8';
-    ctx.fillRect(544, 530, 12, 3);
 
     // Projects Books icon
     ctx.fillStyle = '#F59E0B';
@@ -282,7 +262,7 @@ export function createCodeScreenTexture(): AnimatedScreenTexture {
     texture.needsUpdate = true;
   };
 
-  update(0, false);
+  update(0, false, true);
 
   return {
     texture,

@@ -28,6 +28,7 @@ import { foley } from '../audio/foley';
 export interface DigitalHome3DProps {
   theme: ThemeMode;
   debugMode: boolean;
+  pcPoweredOff?: boolean;
   isMobile?: boolean;
   diving: boolean;
   paused: boolean;
@@ -177,6 +178,7 @@ function StudioWorld({
   paused,
   theme,
   debugMode,
+  pcPoweredOff = false,
   diving,
   reducedMotion,
   onIncrementCoffee,
@@ -635,6 +637,11 @@ function StudioWorld({
 
   const fpsAccumulator = useRef({ frames: 0, time: 0, lastTick12: -1 });
 
+  useEffect(() => {
+    codeScreen.update(Math.max(0, fpsAccumulator.current.lastTick12), isDaylight, !pcPoweredOff);
+    invalidate();
+  }, [codeScreen, isDaylight, pcPoweredOff, invalidate]);
+
   useFrame((_, rawDelta) => {
     timer.update();
     const delta = Math.min(rawDelta, 0.05);
@@ -647,7 +654,7 @@ function StudioWorld({
     const tick12 = Math.floor(elapsed * 12);
     if (tick12 !== acc.lastTick12) {
       acc.lastTick12 = tick12;
-      codeScreen.update(tick12, isDaylight);
+      codeScreen.update(tick12, isDaylight, !pcPoweredOff);
 
       if (steamGroupRef.current && !reducedMotion) {
         steamGroupRef.current.children.forEach((puff, i) => {
@@ -728,7 +735,7 @@ function StudioWorld({
       {/* Display Cool Optical Reflection */}
       <pointLight
         position={[0.46, 1.2, -0.18]}
-        intensity={isDaylight ? 0.3 : 1.2}
+        intensity={pcPoweredOff ? 0 : isDaylight ? 0.3 : 1.2}
         distance={3.2}
         color={accentHex}
       />
@@ -814,8 +821,8 @@ function StudioWorld({
             e.stopPropagation();
             handleHover({
               target: 'monitor',
-              label: '[ WINDOWS 11 PC ]',
-              hint: 'OPEN DESKTOP · 3D PROJECT BOOKS & 2 GAMES',
+              label: pcPoweredOff ? '[ WINDOWS 11 PC · OFF ]' : '[ WINDOWS 11 PC ]',
+              hint: pcPoweredOff ? 'CLICK TO BOOT & LOAD WORKSTATION' : 'OPEN WINDOWS 11 HOME DESKTOP',
               screenX: e.clientX,
               screenY: e.clientY,
             });
@@ -833,24 +840,24 @@ function StudioWorld({
           {/* Centered Windows 4-pane blue LED emblem on monitor chin */}
           <mesh position={[-0.006, -0.299, 0.022]}>
             <planeGeometry args={[0.009, 0.009]} />
-            <meshBasicMaterial color="#38BDF8" />
+            <meshBasicMaterial color={pcPoweredOff ? '#1F242D' : '#38BDF8'} />
           </mesh>
           <mesh position={[0.006, -0.299, 0.022]}>
             <planeGeometry args={[0.009, 0.009]} />
-            <meshBasicMaterial color="#38BDF8" />
+            <meshBasicMaterial color={pcPoweredOff ? '#1F242D' : '#38BDF8'} />
           </mesh>
           <mesh position={[-0.006, -0.311, 0.022]}>
             <planeGeometry args={[0.009, 0.009]} />
-            <meshBasicMaterial color="#0284C7" />
+            <meshBasicMaterial color={pcPoweredOff ? '#181C24' : '#0284C7'} />
           </mesh>
           <mesh position={[0.006, -0.311, 0.022]}>
             <planeGeometry args={[0.009, 0.009]} />
-            <meshBasicMaterial color="#0284C7" />
+            <meshBasicMaterial color={pcPoweredOff ? '#181C24' : '#0284C7'} />
           </mesh>
           {/* Right-corner subtle monitor power status LED */}
           <mesh position={[0.45, -0.305, 0.022]}>
             <sphereGeometry args={[0.006, 10, 10]} />
-            <meshBasicMaterial color="#22C55E" />
+            <meshBasicMaterial color={pcPoweredOff ? '#F59E0B' : '#22C55E'} />
           </mesh>
           {/* Top clip-on HD Webcam bar */}
           <mesh position={[0, 0.338, 0.008]} material={mats.hardware} castShadow>
@@ -858,7 +865,7 @@ function StudioWorld({
           </mesh>
           <mesh position={[0, 0.338, 0.028]}>
             <cylinderGeometry args={[0.007, 0.007, 0.006, 12]} />
-            <meshBasicMaterial color="#38BDF8" />
+            <meshBasicMaterial color={pcPoweredOff ? '#1E232C' : '#38BDF8'} />
           </mesh>
           {/* Active 16:9 Windows 11 Display Plane */}
           <mesh position={[0, 0.015, 0.018]} material={mats.screenCodeMat}>
@@ -903,8 +910,8 @@ function StudioWorld({
           e.stopPropagation();
           handleHover({
             target: 'monitor',
-            label: '[ WINDOWS PC TOWER ]',
-            hint: 'BOOT WINDOWS 11 DESKTOP · PROJECTS & GAMES',
+            label: pcPoweredOff ? '[ WINDOWS PC TOWER · OFF ]' : '[ WINDOWS PC TOWER ]',
+            hint: pcPoweredOff ? 'CLICK TO BOOT & LOAD WORKSTATION' : 'OPEN WINDOWS 11 HOME DESKTOP',
             screenX: e.clientX,
             screenY: e.clientY,
           });
@@ -922,7 +929,7 @@ function StudioWorld({
         {/* Illuminated Power Button Ring */}
         <mesh position={[-0.04, 0.203, 0.15]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.008, 0.013, 18]} />
-          <meshBasicMaterial color={accentHex} />
+          <meshBasicMaterial color={pcPoweredOff ? '#3B2C16' : accentHex} />
         </mesh>
         {/* Dark Tinted Tempered Glass Left Window */}
         <mesh position={[-0.102, 0.006, 0.01]} material={mats.brushedMetal}>
@@ -931,20 +938,20 @@ function StudioWorld({
         {/* Glowing Interior AIO Cooler / GPU Accent Strip */}
         <mesh position={[-0.107, 0.06, -0.01]}>
           <boxGeometry args={[0.004, 0.022, 0.22]} />
-          <meshBasicMaterial color={accentHex} />
+          <meshBasicMaterial color={pcPoweredOff ? '#181B22' : accentHex} />
         </mesh>
         <mesh position={[-0.107, -0.04, 0.02]}>
           <boxGeometry args={[0.004, 0.016, 0.18]} />
-          <meshBasicMaterial color={vermilionHex} />
+          <meshBasicMaterial color={pcPoweredOff ? '#181B22' : vermilionHex} />
         </mesh>
         {/* Front Mesh Airflow Dual Fan Halos */}
         <mesh position={[0, 0.075, 0.192]}>
           <torusGeometry args={[0.052, 0.004, 10, 28]} />
-          <meshBasicMaterial color={accentHex} />
+          <meshBasicMaterial color={pcPoweredOff ? '#1B1F27' : accentHex} />
         </mesh>
         <mesh position={[0, -0.065, 0.192]}>
           <torusGeometry args={[0.052, 0.004, 10, 28]} />
-          <meshBasicMaterial color={accentHex} />
+          <meshBasicMaterial color={pcPoweredOff ? '#1B1F27' : accentHex} />
         </mesh>
       </group>
 

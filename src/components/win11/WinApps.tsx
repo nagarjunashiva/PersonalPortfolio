@@ -134,16 +134,18 @@ export function TerminalApp({
   onOpenSkills,
   onOpenArchive,
   onExitPC,
+  onShutdownPC,
 }: {
   onLaunchApp: (view: 'projects' | 'dino' | 'breaker' | 'notepad' | 'desktop') => void;
   onOpenSkills: () => void;
   onOpenArchive: () => void;
   onExitPC: () => void;
+  onShutdownPC?: () => void;
 }) {
   const [lines, setLines] = useState<string[]>([
     'Microsoft Windows [Version 11.0.22631]',
     `C:\\Users\\Nagarjuna\\Desktop> help`,
-    'Commands: help | whoami | dir | books | projects | skills | dino | breaker | notepad | explorer | clear | exit',
+    'Commands: help | whoami | dir | books | projects | skills | dino | breaker | notepad | explorer | shutdown | clear | exit',
   ]);
   const [input, setInput] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -223,6 +225,10 @@ export function TerminalApp({
         return;
       case 'exit':
         onExitPC();
+        return;
+      case 'shutdown':
+        if (onShutdownPC) onShutdownPC();
+        else onExitPC();
         return;
       case 'clear':
       case 'cls':
