@@ -17,7 +17,7 @@ import { BrainCanvas } from './canvas/BrainCanvas';
 import { CaseStudyModal } from './components/CaseStudyModal';
 import { ArsenalDrawer } from './components/ArsenalDrawer';
 import { MonitorTerminalModal } from './components/MonitorTerminalModal';
-import { StudioCodexModal } from './components/StudioCodexModal';
+import { InteractiveGuestbookModal } from './components/InteractiveGuestbookModal';
 import { SkillsSection } from './scenes/SkillsSection';
 import { foley } from './audio/foley';
 
@@ -304,8 +304,8 @@ export default function App() {
         />
       )}
 
-      {/* Interactive Studio Bookshelf Codex Monograph */}
-      <StudioCodexModal
+      {/* Open-Source Interactive Bookshelf Guestbook & Scribble Pad */}
+      <InteractiveGuestbookModal
         isOpen={codexOpen}
         reducedMotion={reducedMotion}
         isMobile={isMobile}

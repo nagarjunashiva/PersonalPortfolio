@@ -1238,8 +1238,8 @@ function StudioWorld({
           e.stopPropagation();
           handleHover({
             target: 'bookshelf',
-            label: '[ ENGINEERING CODEX ]',
-            hint: 'OPEN INTERACTIVE SPRING LAB & FIELD LIBRARY',
+            label: '[ OPEN SOURCE BOOK ]',
+            hint: 'SCRIBBLE & SIGN GUESTBOOK',
             screenX: e.clientX,
             screenY: e.clientY,
           });
@@ -1688,9 +1688,9 @@ export default function DigitalHome3D(props: DigitalHome3DProps) {
                 },
                 {
                   num: '03',
-                  title: 'Bookshelf Codex',
-                  detail: 'Interactive Spring Physics Lab & Field Library',
-                  aria: 'Open Studio Bookshelf Codex',
+                  title: 'Bookshelf Guestbook',
+                  detail: 'Open-source scribble & visitor notebook',
+                  aria: 'Open Studio Bookshelf Guestbook',
                   run: () => {
                     foley.playPaperFlick();
                     setScrollCueVisible(false);
