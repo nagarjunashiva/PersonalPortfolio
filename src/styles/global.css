@@ -713,11 +713,36 @@ html[data-debug='true'] [data-blueprint]::after {
     background-color: rgba(56, 189, 248, 0.14) !important;
     border-color: rgba(56, 189, 248, 0.45) !important;
   }
+
+  .win-desktop-shortcut:hover {
+    background-color: rgba(255, 255, 255, 0.12) !important;
+  }
 }
 
 @media (max-width: 720px) {
   .win-desktop-rail,
   .win-explorer-sidebar {
     display: none !important;
+  }
+
+  .win-taskbar {
+    padding: 0 6px !important;
+    gap: 4px !important;
+  }
+
+  .win-taskbar-dock {
+    gap: 2px !important;
+  }
+
+  .win-taskbar-dock button {
+    padding: 4px !important;
+  }
+
+  .win-taskbar-tray {
+    gap: 5px !important;
+  }
+
+  .win-tray-clock {
+    font-size: 0.65rem !important;
   }
 }

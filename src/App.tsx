@@ -280,12 +280,20 @@ export default function App() {
         />
       )}
 
-      {/* Workstation PC OS Modal (2 Playable 2D Game Folders) */}
+      {/* Interactive Windows 11 Workstation PC Modal */}
       {monitorPCOpen && (
         <MonitorTerminalModal
           theme={theme}
+          sfxEnabled={sfxEnabled}
+          onToggleSfx={toggleSfx}
+          onToggleTheme={toggleTheme}
           onClose={() => setMonitorPCOpen(false)}
           onOpenArchive={(hub) => handleNavigateHub(hub)}
+          onOpenSkills={handleOpenSkills}
+          onOpenCaseStudy={(proj) => {
+            setMonitorPCOpen(false);
+            handleSelectProject(proj, null);
+          }}
         />
       )}
 

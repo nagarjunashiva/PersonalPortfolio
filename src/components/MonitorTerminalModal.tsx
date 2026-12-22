@@ -1,17 +1,38 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { HubId, ThemeMode } from '../types/portfolio';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { HubId, ProjectItem, ThemeMode } from '../types/portfolio';
+import { PORTFOLIO_PROFILE, PORTFOLIO_PROJECTS } from '../data/portfolio';
 import { foley } from '../audio/foley';
+import {
+  BREAKER_HI_KEY,
+  BlockBreakerCanvas,
+  DINO_HI_KEY,
+  OfflineDinoCanvas,
+  readHighScore,
+} from './win11/WinGames';
+import {
+  WindowsBreakerIcon,
+  WindowsChromeIcon,
+  WindowsFolderIcon,
+  WindowsNotepadIcon,
+  WindowsPcIcon,
+  WindowsRecycleBinIcon,
+  WindowsTerminalIcon,
+} from './win11/WinIcons';
+import { NotepadApp, TerminalApp } from './win11/WinApps';
 
-interface MonitorTerminalModalProps {
+export interface MonitorTerminalModalProps {
   theme: ThemeMode;
+  sfxEnabled: boolean;
+  onToggleSfx: () => void;
+  onToggleTheme: () => void;
   onClose: () => void;
   onOpenArchive: (hub: HubId) => void;
+  onOpenSkills: () => void;
+  onOpenCaseStudy: (project: ProjectItem) => void;
 }
 
-type PcFolderView = 'desktop' | 'dino' | 'breaker';
-
-const DINO_HI_KEY = 'ns_pc_dino_hi_v1';
-const BREAKER_HI_KEY = 'ns_pc_breaker_hi_v1';
+type WinAppId = 'explorer' | 'dino' | 'breaker' | 'notepad' | 'terminal';
+type ExplorerFolder = 'games' | 'desktop' | 'documents' | 'pictures' | 'this-pc' | 'recycle-bin';
 
 const istClockFmt = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -27,840 +48,161 @@ const istDateFmt = new Intl.DateTimeFormat('en-IN', {
   year: 'numeric',
 });
 
-function readHighScore(key: string): number {
-  try {
-    const raw = localStorage.getItem(key);
-    const n = raw ? Number.parseInt(raw, 10) : 0;
-    return Number.isFinite(n) && n > 0 ? n : 0;
-  } catch {
-    return 0;
-  }
-}
+const SKILLS_DOC_TEXT = PORTFOLIO_PROFILE.skillGroups
+  .map((g) => `[${g.category.toUpperCase()}]\n- ${g.items.join('\n- ')}`)
+  .join('\n\n');
 
-function saveHighScore(key: string, val: number): void {
-  try {
-    localStorage.setItem(key, String(Math.floor(val)));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-/** Authentic yellow Windows 11 Manila folder vector icon */
-function WindowsFolderIcon({ size = 56 }: { size?: number }) {
-  const gradId = useId();
-  const height = Math.round(size * 0.82);
-  return (
-    <svg width={size} height={height} viewBox="0 0 56 46" aria-hidden="true" style={{ display: 'block', flexShrink: 0 }}>
-      <path
-        d="M3 7 C3 4.8 4.8 3 7 3 H20.5 L25.5 8 H49 C51.2 8 53 9.8 53 12 V39 C53 41.2 51.2 43 49 43 H7 C4.8 43 3 41.2 3 39 Z"
-        fill="#D99B16"
-      />
-      <rect x="6" y="10" width="44" height="6" rx="2" fill="#FEF3C7" opacity="0.72" />
-      <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#FDE047" />
-        <stop offset="100%" stopColor="#F59E0B" />
-      </linearGradient>
-      <rect x="3" y="13" width="50" height="30" rx="4" fill={`url(#${gradId})`} />
-      <rect x="4" y="14" width="48" height="1.5" rx="0.75" fill="rgba(255,255,255,0.55)" />
-    </svg>
-  );
-}
+const FOLDER_META: Record<ExplorerFolder, { label: string; path: string }> = {
+  games: { label: 'Games', path: 'This PC > Desktop > Games' },
+  desktop: { label: 'Desktop', path: 'This PC > Desktop' },
+  documents: { label: 'Documents', path: 'This PC > Documents' },
+  pictures: { label: 'Pictures', path: 'This PC > Pictures' },
+  'this-pc': { label: 'This PC', path: 'This PC' },
+  'recycle-bin': { label: 'Recycle Bin', path: 'Desktop > Recycle Bin' },
+};
 
 /**
- * Folder 1: Classic Chrome/Edge Offline Browser Dino Runner (60/120fps delta-time HTML5 2D Canvas).
- */
-function OfflineDinoCanvas({ isDaylight }: { isDaylight: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [score, setScore] = useState(0);
-  const [hiScore, setHiScore] = useState(() => readHighScore(DINO_HI_KEY));
-  const [status, setStatus] = useState<'ready' | 'playing' | 'over'>('ready');
-
-  const controlsRef = useRef({ ducking: false, jumpQueued: false });
-  const statusRef = useRef<'ready' | 'playing' | 'over'>('ready');
-  statusRef.current = status;
-
-  const isDayRef = useRef(isDaylight);
-  isDayRef.current = isDaylight;
-
-  const hiScoreRef = useRef(hiScore);
-  hiScoreRef.current = hiScore;
-
-  const triggerJump = useCallback(() => {
-    if (statusRef.current === 'ready' || statusRef.current === 'over') {
-      foley.playComicPop();
-      setStatus('playing');
-      controlsRef.current.jumpQueued = true;
-      return;
-    }
-    controlsRef.current.jumpQueued = true;
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-        e.preventDefault();
-        triggerJump();
-      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
-        e.preventDefault();
-        controlsRef.current.ducking = true;
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'ArrowDown' || e.code === 'KeyS') {
-        controlsRef.current.ducking = false;
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, [triggerJump]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const W = 720;
-    const H = 250;
-    const GROUND_Y = 208;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-
-    interface Obstacle {
-      x: number;
-      w: number;
-      h: number;
-      y: number;
-      kind: 'cactus' | 'ptero';
-    }
-
-    let rafId = 0;
-    let lastTime = performance.now();
-    let elapsed = 0;
-    let runDistance = 0;
-    let lastUiScore = -1;
-    let speed = 345;
-    let spawnTimer = 0.65;
-
-    const dino = { x: 64, y: GROUND_Y - 44, vy: 0, grounded: true };
-    let obstacles: Obstacle[] = [];
-    const clouds = [
-      { x: 160, y: 46, w: 46 },
-      { x: 420, y: 32, w: 58 },
-      { x: 640, y: 58, w: 40 },
-    ];
-
-    const resetWorld = () => {
-      runDistance = 0;
-      speed = 345;
-      spawnTimer = 0.7;
-      obstacles = [];
-      dino.y = GROUND_Y - 44;
-      dino.vy = 0;
-      dino.grounded = true;
-      lastUiScore = 0;
-      setScore(0);
-    };
-
-    const drawTRex = (ink: string, eyeColor: string, duck: boolean) => {
-      const h = duck && dino.grounded ? 26 : 44;
-      const w = duck && dino.grounded ? 44 : 32;
-      const y = duck && dino.grounded ? GROUND_Y - h : dino.y;
-
-      ctx.fillStyle = ink;
-      // Torso + tail
-      ctx.fillRect(dino.x, y + 8, w - 6, h - 14);
-      ctx.fillRect(dino.x - 6, y + 12, 8, 12);
-      // Head
-      ctx.fillRect(dino.x + w - 18, y, 20, 18);
-      // Tiny arm
-      ctx.fillRect(dino.x + w - 8, y + 20, 8, 4);
-      // Eye
-      ctx.fillStyle = eyeColor;
-      ctx.fillRect(dino.x + w - 11, y + 4, 4, 4);
-      // Alternating legs
-      ctx.fillStyle = ink;
-      const step = !dino.grounded ? 0 : Math.floor(elapsed * 14) % 2;
-      ctx.fillRect(dino.x + 6, y + h - 8, 5, step === 0 ? 8 : 4);
-      ctx.fillRect(dino.x + w - 15, y + h - 8, 5, step === 1 ? 8 : 4);
-    };
-
-    let prevStatus = statusRef.current;
-
-    const tick = (now: number) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-
-      const curStatus = statusRef.current;
-      if (curStatus === 'playing' && prevStatus !== 'playing') {
-        resetWorld();
-      }
-      prevStatus = curStatus;
-
-      const day = isDayRef.current;
-      const bg = day ? '#FFFFFF' : '#202124';
-      const ink = day ? '#535353' : '#ACACAC';
-      const muted = day ? '#757575' : '#80868B';
-
-      if (curStatus === 'playing') {
-        elapsed += dt;
-        speed = Math.min(730, speed + dt * 11);
-        runDistance += speed * dt * 0.036;
-        const intScore = Math.floor(runDistance);
-        if (intScore !== lastUiScore) {
-          lastUiScore = intScore;
-          setScore(intScore);
-          if (intScore > hiScoreRef.current) {
-            hiScoreRef.current = intScore;
-            setHiScore(intScore);
-          }
-          if (intScore > 0 && intScore % 100 === 0) {
-            foley.playComicPop();
-          }
-        }
-
-        if (controlsRef.current.jumpQueued) {
-          controlsRef.current.jumpQueued = false;
-          if (dino.grounded) {
-            dino.vy = -575;
-            dino.grounded = false;
-            foley.playMechanicalClick();
-          }
-        }
-
-        const gravity = controlsRef.current.ducking && !dino.grounded ? 2900 : 1720;
-        dino.vy += gravity * dt;
-        dino.y += dino.vy * dt;
-        if (dino.y >= GROUND_Y - 44) {
-          dino.y = GROUND_Y - 44;
-          dino.vy = 0;
-          dino.grounded = true;
-        }
-
-        for (const c of clouds) {
-          c.x -= speed * 0.14 * dt;
-          if (c.x + c.w < 0) {
-            c.x = W + 24 + Math.random() * 80;
-            c.y = 28 + Math.random() * 54;
-          }
-        }
-
-        spawnTimer -= dt;
-        if (spawnTimer <= 0) {
-          const ptero = intScore > 160 && Math.random() < 0.32;
-          if (ptero) {
-            obstacles.push({
-              x: W + 20,
-              w: 34,
-              h: 20,
-              y: Math.random() < 0.6 ? GROUND_Y - 56 : GROUND_Y - 28,
-              kind: 'ptero',
-            });
-          } else {
-            const cluster = Math.random() < 0.42;
-            const oh = cluster ? 38 : 30 + Math.floor(Math.random() * 14);
-            obstacles.push({
-              x: W + 20,
-              w: cluster ? 34 : 18,
-              h: oh,
-              y: GROUND_Y - oh,
-              kind: 'cactus',
-            });
-          }
-          const minGap = Math.max(0.58, 1.35 - (speed - 345) / 760);
-          spawnTimer = minGap + Math.random() * 0.65;
-        }
-
-        const isDuck = controlsRef.current.ducking && dino.grounded;
-        const dinoBox = {
-          x: dino.x + 5,
-          y: (isDuck ? GROUND_Y - 26 : dino.y) + 5,
-          w: (isDuck ? 44 : 32) - 10,
-          h: (isDuck ? 26 : 44) - 9,
-        };
-
-        for (let i = obstacles.length - 1; i >= 0; i--) {
-          const ob = obstacles[i];
-          ob.x -= speed * dt;
-          if (ob.x + ob.w < -24) {
-            obstacles.splice(i, 1);
-            continue;
-          }
-          if (
-            dinoBox.x < ob.x + ob.w - 4 &&
-            dinoBox.x + dinoBox.w > ob.x + 4 &&
-            dinoBox.y < ob.y + ob.h - 4 &&
-            dinoBox.y + dinoBox.h > ob.y + 4
-          ) {
-            setStatus('over');
-            saveHighScore(DINO_HI_KEY, Math.max(hiScoreRef.current, intScore));
-            foley.playPaperFlick();
-            break;
-          }
-        }
-      }
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-
-      // Subtle classic cloud silhouettes
-      ctx.fillStyle = day ? '#E5E7EB' : '#35373C';
-      for (const c of clouds) {
-        ctx.fillRect(c.x, c.y, c.w, 10);
-        ctx.fillRect(c.x + 10, c.y - 6, c.w * 0.55, 8);
-      }
-
-      // Ground horizon + pebbles
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, GROUND_Y);
-      ctx.lineTo(W, GROUND_Y);
-      ctx.stroke();
-
-      ctx.fillStyle = muted;
-      const offset = Math.floor((runDistance * 22) % 44);
-      for (let x = -offset; x < W; x += 44) {
-        ctx.fillRect(x, GROUND_Y + 7, 14, 2);
-      }
-
-      // Obstacles
-      ctx.fillStyle = ink;
-      for (const ob of obstacles) {
-        if (ob.kind === 'cactus') {
-          ctx.fillRect(ob.x + Math.floor(ob.w * 0.34), ob.y, Math.floor(ob.w * 0.32), ob.h);
-          ctx.fillRect(ob.x, ob.y + 8, ob.w, 5);
-          ctx.fillRect(ob.x, ob.y + 2, 5, 10);
-          ctx.fillRect(ob.x + ob.w - 5, ob.y + 4, 5, 10);
-        } else {
-          const flap = Math.floor(now / 120) % 2 === 0;
-          ctx.fillRect(ob.x + 6, ob.y + 6, 22, 8);
-          ctx.fillRect(ob.x + 12, flap ? ob.y : ob.y + 11, 10, 6);
-          ctx.fillRect(ob.x, ob.y + 7, 6, 5);
-        }
-      }
-
-      drawTRex(ink, bg, controlsRef.current.ducking);
-
-      if (curStatus !== 'playing') {
-        ctx.fillStyle = ink;
-        ctx.font = '600 14px system-ui, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(
-          curStatus === 'ready'
-            ? 'Press Space or tap to play'
-            : `Game Over  ·  Score ${String(Math.floor(runDistance)).padStart(5, '0')}  ·  Tap to restart`,
-          W / 2,
-          96
-        );
-      }
-
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, []);
-
-  const surfaceText = isDaylight ? '#202124' : '#E8EAED';
-  const surfaceMuted = isDaylight ? '#5F6368' : '#9AA0A6';
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>
-      {/* Fake Browser Offline Header mirroring Chrome chrome://dino */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '8px 12px',
-          borderRadius: '6px',
-          backgroundColor: isDaylight ? '#F1F3F4' : '#292A2D',
-          fontSize: '0.8rem',
-          color: surfaceText,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ color: surfaceMuted }}>chrome://dino</span>
-          <span style={{ fontSize: '0.72rem', color: surfaceMuted }}>· ERR_INTERNET_DISCONNECTED</span>
-        </div>
-        <div style={{ display: 'flex', gap: '14px', fontFamily: 'monospace', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-          <span style={{ color: surfaceMuted }}>HI {String(hiScore).padStart(5, '0')}</span>
-          <span>{String(score).padStart(5, '0')}</span>
-        </div>
-      </div>
-
-      <canvas
-        ref={canvasRef}
-        onPointerDown={(e) => {
-          e.preventDefault();
-          triggerJump();
-        }}
-        aria-label="Chrome Offline Dino Game Canvas"
-        style={{
-          width: '100%',
-          aspectRatio: '720 / 250',
-          borderRadius: '6px',
-          border: `1px solid ${isDaylight ? '#DADCE0' : '#3C4043'}`,
-          cursor: 'pointer',
-          touchAction: 'manipulation',
-          display: 'block',
-        }}
-      />
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            triggerJump();
-          }}
-          style={{
-            minHeight: '42px',
-            flex: '1 1 180px',
-            padding: '0 16px',
-            borderRadius: '6px',
-            border: 'none',
-            backgroundColor: '#0078D4',
-            color: '#FFFFFF',
-            fontWeight: 600,
-            fontSize: '0.86rem',
-            cursor: 'pointer',
-          }}
-        >
-          {status === 'playing' ? 'Jump (Space / Tap)' : status === 'over' ? 'Restart Dino Run' : 'Start Dino Run'}
-        </button>
-
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            controlsRef.current.ducking = true;
-          }}
-          onPointerUp={() => {
-            controlsRef.current.ducking = false;
-          }}
-          onPointerLeave={() => {
-            controlsRef.current.ducking = false;
-          }}
-          onPointerCancel={() => {
-            controlsRef.current.ducking = false;
-          }}
-          style={{
-            minHeight: '42px',
-            padding: '0 18px',
-            borderRadius: '6px',
-            border: `1px solid ${isDaylight ? '#D1D5DB' : '#40444B'}`,
-            backgroundColor: isDaylight ? '#F3F4F6' : '#2D3036',
-            color: surfaceText,
-            fontWeight: 600,
-            fontSize: '0.84rem',
-            cursor: 'pointer',
-          }}
-        >
-          Duck (Down)
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Folder 2: Block Breaker 2D Windows App Game (60/120fps delta-time HTML5 2D Canvas).
- */
-function BlockBreakerCanvas({ isDaylight }: { isDaylight: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [score, setScore] = useState(0);
-  const [lives, setLives] = useState(3);
-  const [hiScore, setHiScore] = useState(() => readHighScore(BREAKER_HI_KEY));
-  const [status, setStatus] = useState<'ready' | 'playing' | 'won' | 'over'>('ready');
-
-  const statusRef = useRef<'ready' | 'playing' | 'won' | 'over'>('ready');
-  statusRef.current = status;
-
-  const isDayRef = useRef(isDaylight);
-  isDayRef.current = isDaylight;
-
-  const hiScoreRef = useRef(hiScore);
-  hiScoreRef.current = hiScore;
-
-  const inputRef = useRef({
-    left: false,
-    right: false,
-    pointerX: null as number | null,
-  });
-
-  const handleLaunch = useCallback(() => {
-    if (statusRef.current !== 'playing') {
-      foley.playComicPop();
-      setStatus('playing');
-    }
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
-        e.preventDefault();
-        inputRef.current.left = true;
-        inputRef.current.pointerX = null;
-      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-        e.preventDefault();
-        inputRef.current.right = true;
-        inputRef.current.pointerX = null;
-      } else if (e.code === 'Space' || e.code === 'Enter') {
-        e.preventDefault();
-        handleLaunch();
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') inputRef.current.left = false;
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') inputRef.current.right = false;
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, [handleLaunch]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const W = 720;
-    const H = 290;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-
-    interface Brick {
-      x: number;
-      y: number;
-      w: number;
-      h: number;
-      alive: boolean;
-      color: string;
-    }
-
-    const rowColors = ['#0078D4', '#38BDF8', '#F59E0B', '#EF4444'];
-    const PADDLE_W = 104;
-    const PADDLE_H = 12;
-    const PADDLE_Y = H - 24;
-
-    const paddle = { x: W / 2 - PADDLE_W / 2 };
-    const ball = { x: W / 2, y: PADDLE_Y - 10, vx: 245, vy: -290, r: 7 };
-    let curScore = 0;
-    let curLives = 3;
-    let bricks: Brick[] = [];
-
-    const buildBricks = () => {
-      const rows = 4;
-      const cols = 8;
-      const pad = 10;
-      const offsetX = 28;
-      const brickW = Math.floor((W - offsetX * 2 - pad * (cols - 1)) / cols);
-      const brickH = 18;
-      const next: Brick[] = [];
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          next.push({
-            x: offsetX + c * (brickW + pad),
-            y: 30 + r * (brickH + 8),
-            w: brickW,
-            h: brickH,
-            alive: true,
-            color: rowColors[r % rowColors.length],
-          });
-        }
-      }
-      bricks = next;
-    };
-
-    const resetRound = (fullReset: boolean) => {
-      if (fullReset) {
-        curScore = 0;
-        curLives = 3;
-        setScore(0);
-        setLives(3);
-        buildBricks();
-      }
-      paddle.x = W / 2 - PADDLE_W / 2;
-      ball.x = paddle.x + PADDLE_W / 2;
-      ball.y = PADDLE_Y - ball.r - 2;
-      ball.vx = (Math.random() < 0.5 ? -1 : 1) * 245;
-      ball.vy = -290;
-    };
-
-    buildBricks();
-
-    let rafId = 0;
-    let lastTime = performance.now();
-    let prevStatus = statusRef.current;
-
-    const tick = (now: number) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-
-      const curStatus = statusRef.current;
-      if (curStatus === 'playing' && (prevStatus === 'over' || prevStatus === 'won')) {
-        resetRound(true);
-      }
-      prevStatus = curStatus;
-
-      const day = isDayRef.current;
-      const bg = day ? '#F8FAFC' : '#181A1F';
-      const ink = day ? '#0F172A' : '#F8FAFC';
-      const muted = day ? '#64748B' : '#94A3B8';
-
-      if (inputRef.current.pointerX !== null) {
-        paddle.x = Math.max(8, Math.min(W - PADDLE_W - 8, inputRef.current.pointerX - PADDLE_W / 2));
-      } else {
-        if (inputRef.current.left) paddle.x -= 480 * dt;
-        if (inputRef.current.right) paddle.x += 480 * dt;
-        paddle.x = Math.max(8, Math.min(W - PADDLE_W - 8, paddle.x));
-      }
-
-      if (curStatus === 'playing') {
-        ball.x += ball.vx * dt;
-        ball.y += ball.vy * dt;
-
-        if (ball.x - ball.r <= 6) {
-          ball.x = 6 + ball.r;
-          ball.vx = Math.abs(ball.vx);
-          foley.playMechanicalClick();
-        } else if (ball.x + ball.r >= W - 6) {
-          ball.x = W - 6 - ball.r;
-          ball.vx = -Math.abs(ball.vx);
-          foley.playMechanicalClick();
-        }
-        if (ball.y - ball.r <= 8) {
-          ball.y = 8 + ball.r;
-          ball.vy = Math.abs(ball.vy);
-          foley.playMechanicalClick();
-        }
-
-        if (
-          ball.vy > 0 &&
-          ball.y + ball.r >= PADDLE_Y &&
-          ball.y - ball.r <= PADDLE_Y + PADDLE_H &&
-          ball.x >= paddle.x - 6 &&
-          ball.x <= paddle.x + PADDLE_W + 6
-        ) {
-          const hitOffset = (ball.x - (paddle.x + PADDLE_W / 2)) / (PADDLE_W / 2);
-          ball.vx = hitOffset * 360;
-          ball.vy = -Math.min(440, Math.abs(ball.vy) * 1.015);
-          ball.y = PADDLE_Y - ball.r;
-          foley.playMechanicalClick();
-        }
-
-        let remaining = 0;
-        for (const b of bricks) {
-          if (!b.alive) continue;
-          remaining++;
-          if (
-            ball.x + ball.r > b.x &&
-            ball.x - ball.r < b.x + b.w &&
-            ball.y + ball.r > b.y &&
-            ball.y - ball.r < b.y + b.h
-          ) {
-            b.alive = false;
-            remaining--;
-            ball.vy = -ball.vy;
-            curScore += 10;
-            setScore(curScore);
-            if (curScore > hiScoreRef.current) {
-              hiScoreRef.current = curScore;
-              setHiScore(curScore);
-            }
-            foley.playComicPop();
-            break;
-          }
-        }
-
-        if (remaining === 0) {
-          saveHighScore(BREAKER_HI_KEY, Math.max(hiScoreRef.current, curScore));
-          setStatus('won');
-        }
-
-        if (ball.y - ball.r > H) {
-          curLives -= 1;
-          setLives(curLives);
-          foley.playPaperFlick();
-          if (curLives <= 0) {
-            saveHighScore(BREAKER_HI_KEY, Math.max(hiScoreRef.current, curScore));
-            setStatus('over');
-          } else {
-            resetRound(false);
-            setStatus('ready');
-          }
-        }
-      } else if (curStatus === 'ready') {
-        ball.x = paddle.x + PADDLE_W / 2;
-        ball.y = PADDLE_Y - ball.r - 2;
-      }
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-
-      for (const b of bricks) {
-        if (!b.alive) continue;
-        ctx.fillStyle = b.color;
-        ctx.beginPath();
-        ctx.roundRect(b.x, b.y, b.w, b.h, 3);
-        ctx.fill();
-      }
-
-      ctx.fillStyle = '#0078D4';
-      ctx.beginPath();
-      ctx.roundRect(paddle.x, PADDLE_Y, PADDLE_W, PADDLE_H, 5);
-      ctx.fill();
-
-      ctx.fillStyle = '#F59E0B';
-      ctx.beginPath();
-      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (curStatus !== 'playing') {
-        ctx.fillStyle = ink;
-        ctx.font = '600 15px system-ui, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(
-          curStatus === 'won'
-            ? `You cleared every block! Score: ${curScore}`
-            : curStatus === 'over'
-              ? `Game Over · Score: ${curScore} · Tap to play again`
-              : 'Drag paddle or use Left/Right arrows · Tap to launch',
-          W / 2,
-          172
-        );
-        ctx.fillStyle = muted;
-        ctx.font = '12px system-ui, -apple-system, sans-serif';
-        ctx.fillText('Windows Mini-Arcade · 60fps Canvas', W / 2, 196);
-      }
-
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, []);
-
-  const updatePointerX = (clientX: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    inputRef.current.pointerX = ((clientX - rect.left) / rect.width) * 720;
-  };
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif" }}>
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '8px 12px',
-          borderRadius: '6px',
-          backgroundColor: isDaylight ? '#F1F5F9' : '#262930',
-          fontSize: '0.82rem',
-          color: isDaylight ? '#0F172A' : '#F8FAFC',
-        }}
-      >
-        <span style={{ fontWeight: 600 }}>Block Breaker 2D · Lives: {lives}</span>
-        <div style={{ display: 'flex', gap: '14px', fontFamily: 'monospace', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-          <span style={{ opacity: 0.65 }}>HI {String(hiScore).padStart(4, '0')}</span>
-          <span>{String(score).padStart(4, '0')}</span>
-        </div>
-      </div>
-
-      <canvas
-        ref={canvasRef}
-        onPointerDown={(e) => {
-          updatePointerX(e.clientX);
-          handleLaunch();
-        }}
-        onPointerMove={(e) => {
-          updatePointerX(e.clientX);
-        }}
-        aria-label="Block Breaker 2D Canvas Game"
-        style={{
-          width: '100%',
-          aspectRatio: '720 / 290',
-          borderRadius: '6px',
-          border: `1px solid ${isDaylight ? '#CBD5E1' : '#334155'}`,
-          cursor: 'ew-resize',
-          touchAction: 'none',
-          display: 'block',
-        }}
-      />
-
-      <button
-        type="button"
-        onClick={handleLaunch}
-        style={{
-          minHeight: '42px',
-          borderRadius: '6px',
-          border: 'none',
-          backgroundColor: '#0078D4',
-          color: '#FFFFFF',
-          fontWeight: 600,
-          fontSize: '0.86rem',
-          cursor: 'pointer',
-        }}
-      >
-        {status === 'playing' ? 'Slide canvas or use Left / Right keys' : status === 'over' || status === 'won' ? 'Play Again' : 'Launch Ball'}
-      </button>
-    </div>
-  );
-}
-
-/**
- * Authentic Windows 11 Desktop & Classic File Explorer PC Window.
- * Opened from the 3D Monitor on Home. Displays normal Windows yellow folders for 2 playable 2D games.
+ * Interactive Windows 11 Workstation Screen launched by touching/clicking the 3D Desktop Monitor.
+ * Features working Start Menu, Desktop Icons, draggable/minimizable/maximizable Windows,
+ * multi-directory File Explorer (Games, Desktop, Documents, Pictures, Drives, Recycle Bin),
+ * Wi-Fi online/offline switch triggering chrome://dino, Notepad, and interactive Terminal.
  */
 export function MonitorTerminalModal({
   theme,
+  sfxEnabled,
+  onToggleSfx,
+  onToggleTheme,
   onClose,
   onOpenArchive,
+  onOpenSkills,
+  onOpenCaseStudy,
 }: MonitorTerminalModalProps) {
-  const [folderView, setFolderView] = useState<PcFolderView>('desktop');
-  const [now, setNow] = useState(() => new Date());
   const isDaylight = theme === 'daylight';
+
+  const [activeApp, setActiveApp] = useState<WinAppId | null>('explorer');
+  const [minimized, setMinimized] = useState(false);
+  const [maximized, setMaximized] = useState(false);
+  const [startMenuOpen, setStartMenuOpen] = useState(false);
+  const [startQuery, setStartQuery] = useState('');
+  const [wifiOnline, setWifiOnline] = useState(true);
+
+  const [folderHistory, setFolderHistory] = useState<ExplorerFolder[]>(['games']);
+  const [historyIdx, setHistoryIdx] = useState(0);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [searchFilter, setSearchFilter] = useState('');
+  const [notepadPreset, setNotepadPreset] = useState<string | undefined>(undefined);
+  const [recycleItems, setRecycleItems] = useState<string[]>([
+    'unused_saas_template.zip',
+    'purple_gradient_slop.fig',
+    'legacy_layout_v1.bak',
+  ]);
+  const [now, setNow] = useState(() => new Date());
+
+  // Window drag offset for desktop users
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+
+  const currentFolder = folderHistory[historyIdx] ?? 'games';
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 10000);
     return () => window.clearInterval(id);
   }, []);
 
+  const navigateFolder = useCallback(
+    (nextFolder: ExplorerFolder) => {
+      foley.playMechanicalClick();
+      setActiveApp('explorer');
+      setMinimized(false);
+      setStartMenuOpen(false);
+      setSearchFilter('');
+      setFolderHistory((prev) => {
+        const sliced = prev.slice(0, historyIdx + 1);
+        if (sliced[sliced.length - 1] === nextFolder) return sliced;
+        const next = [...sliced, nextFolder];
+        setHistoryIdx(next.length - 1);
+        return next;
+      });
+    },
+    [historyIdx]
+  );
+
+  const openAppWindow = useCallback((app: WinAppId, opts?: { folder?: ExplorerFolder; noteText?: string }) => {
+    foley.playComicPop();
+    setStartMenuOpen(false);
+    setMinimized(false);
+    if (opts?.folder) {
+      setFolderHistory((prev) => {
+        const next = [...prev, opts.folder!];
+        setHistoryIdx(next.length - 1);
+        return next;
+      });
+    }
+    if (opts?.noteText !== undefined) {
+      setNotepadPreset(opts.noteText);
+    }
+    setActiveApp(app);
+  }, []);
+
+  const handleToggleWifi = useCallback(() => {
+    foley.playMechanicalClick();
+    setWifiOnline((prev) => {
+      const next = !prev;
+      if (!next) {
+        // Switching Wi-Fi off mimics losing browser internet -> opens chrome://dino
+        setActiveApp('dino');
+        setMinimized(false);
+      }
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      if (folderView !== 'desktop') {
-        foley.playPaperFlick();
-        setFolderView('desktop');
-      } else {
-        onClose();
+      if (startMenuOpen) {
+        setStartMenuOpen(false);
+        return;
       }
+      if (activeApp && activeApp !== 'explorer' && !minimized) {
+        foley.playPaperFlick();
+        setActiveApp('explorer');
+        return;
+      }
+      if (maximized) {
+        setMaximized(false);
+        return;
+      }
+      onClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [folderView, onClose]);
+  }, [activeApp, minimized, maximized, startMenuOpen, onClose]);
+
+  const handleTitlePointerDown = (e: React.PointerEvent) => {
+    if (maximized || window.innerWidth < 768) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: dragOffset.x,
+      origY: dragOffset.y,
+    };
+    const onMove = (ev: PointerEvent) => {
+      if (!dragRef.current) return;
+      const nx = Math.max(-160, Math.min(160, dragRef.current.origX + (ev.clientX - dragRef.current.startX)));
+      const ny = Math.max(-90, Math.min(90, dragRef.current.origY + (ev.clientY - dragRef.current.startY)));
+      setDragOffset({ x: nx, y: ny });
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   const dinoHi = readHighScore(DINO_HI_KEY);
   const breakerHi = readHighScore(BREAKER_HI_KEY);
@@ -873,22 +215,66 @@ export function MonitorTerminalModal({
   const winChrome = isDaylight ? '#F3F4F6' : '#2B2D32';
   const winSidebar = isDaylight ? '#F8FAFC' : '#24262B';
   const winBorder = isDaylight ? '#E2E8F0' : '#3A3D45';
+  const winCard = isDaylight ? '#F8FAFC' : '#26282E';
   const winInk = isDaylight ? '#111827' : '#F3F4F6';
   const winMuted = isDaylight ? '#6B7280' : '#9CA3AF';
 
-  const pathLabel =
-    folderView === 'desktop'
-      ? 'This PC  >  Desktop  >  Games'
-      : folderView === 'dino'
-        ? 'This PC  >  Desktop  >  Games  >  Dino Runner (Offline)'
-        : 'This PC  >  Desktop  >  Games  >  Block Breaker 2D';
-
   const windowTitle =
-    folderView === 'desktop'
-      ? 'Games — File Explorer'
-      : folderView === 'dino'
-        ? 'Dino Runner — Offline Browser'
-        : 'Block Breaker 2D';
+    activeApp === 'dino'
+      ? 'Dino Runner — Offline Browser'
+      : activeApp === 'breaker'
+        ? 'Block Breaker 2D'
+        : activeApp === 'notepad'
+          ? 'notes.txt — Notepad'
+          : activeApp === 'terminal'
+            ? 'Command Prompt — C:\\Users\\Nagarjuna'
+            : `${FOLDER_META[currentFolder].label} — File Explorer`;
+
+  const pinnedApps = useMemo(
+    () => [
+      { id: 'explorer', label: 'File Explorer', icon: <WindowsFolderIcon size={28} />, run: () => navigateFolder('games') },
+      { id: 'dino', label: 'Dino Runner', icon: <WindowsChromeIcon size={28} />, run: () => openAppWindow('dino') },
+      { id: 'breaker', label: 'Block Breaker', icon: <WindowsBreakerIcon size={28} />, run: () => openAppWindow('breaker') },
+      { id: 'notepad', label: 'Notepad', icon: <WindowsNotepadIcon size={28} />, run: () => openAppWindow('notepad') },
+      { id: 'terminal', label: 'Terminal', icon: <WindowsTerminalIcon size={28} />, run: () => openAppWindow('terminal') },
+      {
+        id: 'projects',
+        label: '11 Projects',
+        icon: <WindowsPcIcon size={28} />,
+        run: () => {
+          onClose();
+          onOpenArchive('projects');
+        },
+      },
+      {
+        id: 'skills',
+        label: 'Skills Grid',
+        icon: <WindowsFolderIcon size={28} />,
+        run: () => {
+          onClose();
+          onOpenSkills();
+        },
+      },
+      {
+        id: 'theme',
+        label: isDaylight ? '2 AM Mode' : 'Light Mode',
+        icon: <WindowsPcIcon size={28} />,
+        run: () => onToggleTheme(),
+      },
+    ],
+    [isDaylight, navigateFolder, onClose, onOpenArchive, onOpenSkills, onToggleTheme, openAppWindow]
+  );
+
+  const filteredPinned = useMemo(() => {
+    const q = startQuery.trim().toLowerCase();
+    if (!q) return pinnedApps;
+    return pinnedApps.filter((a) => a.label.toLowerCase().includes(q));
+  }, [pinnedApps, startQuery]);
+
+  const filterMatches = (label: string) => {
+    const q = searchFilter.trim().toLowerCase();
+    return !q || label.toLowerCase().includes(q);
+  };
 
   return (
     <div
@@ -900,22 +286,25 @@ export function MonitorTerminalModal({
         position: 'fixed',
         inset: 0,
         zIndex: 86,
-        backgroundColor: 'rgba(6, 8, 12, 0.82)',
+        backgroundColor: 'rgba(6, 8, 12, 0.84)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding:
-          'max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left))',
+          'max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left))',
         fontFamily: "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
       }}
     >
-      {/* Realistic Monitor Bezel Housing Full Windows 11 Desktop Screen */}
+      {/* Monitor Frame */}
       <div
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (startMenuOpen) setStartMenuOpen(false);
+        }}
         style={{
           position: 'relative',
-          width: 'min(980px, 100%)',
-          height: 'min(660px, 90dvh)',
+          width: 'min(1040px, 100%)',
+          height: 'min(680px, 92dvh)',
           borderRadius: '10px',
           border: '6px solid #14161B',
           boxShadow: '0 24px 64px rgba(0, 0, 0, 0.65)',
@@ -926,478 +315,852 @@ export function MonitorTerminalModal({
           backgroundColor: isDaylight ? '#DBEAFE' : '#081022',
         }}
       >
-        {/* Decorative Subtle Windows Bloom Ribbons on Wallpaper */}
+        {/* Subtle Bloom Ribbons */}
         <svg
           aria-hidden="true"
-          viewBox="0 0 980 620"
+          viewBox="0 0 1040 640"
           preserveAspectRatio="xMidYMid slice"
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', opacity: isDaylight ? 0.55 : 0.72 }}
         >
-          <ellipse cx="620" cy="270" rx="260" ry="150" transform="rotate(-24 620 270)" fill={isDaylight ? '#3B82F6' : '#1D4ED8'} opacity="0.32" />
-          <ellipse cx="520" cy="300" rx="230" ry="130" transform="rotate(26 520 300)" fill="#38BDF8" opacity="0.24" />
-          <ellipse cx="690" cy="320" rx="190" ry="115" transform="rotate(52 690 320)" fill="#60A5FA" opacity="0.2" />
+          <ellipse cx="640" cy="280" rx="280" ry="155" transform="rotate(-24 640 280)" fill={isDaylight ? '#3B82F6' : '#1D4ED8'} opacity="0.32" />
+          <ellipse cx="530" cy="310" rx="240" ry="135" transform="rotate(26 530 310)" fill="#38BDF8" opacity="0.24" />
+          <ellipse cx="710" cy="330" rx="195" ry="120" transform="rotate(52 710 330)" fill="#60A5FA" opacity="0.2" />
         </svg>
 
-        {/* Desktop Area (Left Desktop Icons + Centered Windows File Explorer Window) */}
+        {/* Desktop Canvas Area */}
         <div
           style={{
             position: 'relative',
             zIndex: 1,
             flex: 1,
             minHeight: 0,
-            padding: 'clamp(10px, 2vw, 22px)',
+            padding: maximized ? '0' : 'clamp(8px, 1.8vw, 18px)',
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '16px',
+            alignItems: maximized ? 'stretch' : 'center',
+            justifyContent: maximized ? 'stretch' : 'center',
           }}
         >
-          {/* Left Desktop Shortcuts Strip (hidden on narrow mobile < 720px so Explorer fits cleanly) */}
-          <div
-            className="win-desktop-rail"
-            style={{
-              alignSelf: 'flex-start',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px',
-              width: '78px',
-              flexShrink: 0,
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                foley.playMechanicalClick();
-                setFolderView('desktop');
-              }}
+          {/* Real Interactive Desktop Icons Layer (always clickable on desktop behind or when window minimized!) */}
+          {!maximized && (
+            <div
+              className={activeApp && !minimized ? 'win-desktop-rail' : undefined}
               style={{
-                border: 'none',
-                background: 'transparent',
-                color: isDaylight ? '#0F172A' : '#F8FAFC',
+                position: activeApp && !minimized ? 'absolute' : 'static',
+                left: '14px',
+                top: '14px',
+                zIndex: 2,
+                width: activeApp && !minimized ? 'auto' : '100%',
+                height: activeApp && !minimized ? 'auto' : '100%',
                 display: 'flex',
                 flexDirection: 'column',
-                alignItems: 'center',
-                gap: '4px',
-                cursor: 'pointer',
-                fontSize: '0.68rem',
-                textShadow: isDaylight ? 'none' : '0 1px 3px rgba(0,0,0,0.8)',
+                gap: '10px',
               }}
             >
-              <WindowsFolderIcon size={38} />
-              <span>Games</span>
-            </button>
+              {(!activeApp || minimized) && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                  <span
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 600,
+                      letterSpacing: '0.06em',
+                      color: isDaylight ? '#1E293B' : 'rgba(226, 232, 240, 0.82)',
+                      textShadow: isDaylight ? 'none' : '0 1px 2px rgba(0,0,0,0.85)',
+                    }}
+                  >
+                    DESKTOP · OPEN AN APP
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    style={{
+                      border: `1px solid ${winBorder}`,
+                      borderRadius: '6px',
+                      backgroundColor: isDaylight ? 'rgba(255,255,255,0.9)' : 'rgba(18, 22, 32, 0.88)',
+                      color: winInk,
+                      padding: '6px 10px',
+                      minHeight: '32px',
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    ← Back to 3D Studio
+                  </button>
+                </div>
+              )}
 
-            <button
-              type="button"
-              onClick={() => {
-                foley.playPaperFlick();
-                onClose();
-                onOpenArchive('projects');
-              }}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                color: isDaylight ? '#0F172A' : '#F8FAFC',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '4px',
-                cursor: 'pointer',
-                fontSize: '0.68rem',
-                textShadow: isDaylight ? 'none' : '0 1px 3px rgba(0,0,0,0.8)',
-              }}
-            >
-              <WindowsFolderIcon size={38} />
-              <span>Projects</span>
-            </button>
-          </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: activeApp && !minimized ? '74px' : 'repeat(auto-fill, minmax(74px, 84px))',
+                  gap: '10px',
+                  width: activeApp && !minimized ? 'auto' : '100%',
+                  alignContent: 'start',
+                }}
+              >
+                {[
+                  { label: 'This PC', icon: <WindowsPcIcon size={34} />, onClick: () => navigateFolder('this-pc') },
+                  { label: 'Games', icon: <WindowsFolderIcon size={36} />, onClick: () => navigateFolder('games') },
+                  { label: 'Dino Runner', icon: <WindowsChromeIcon size={34} />, onClick: () => openAppWindow('dino') },
+                  { label: 'Breaker 2D', icon: <WindowsBreakerIcon size={34} />, onClick: () => openAppWindow('breaker') },
+                  { label: 'Notepad', icon: <WindowsNotepadIcon size={34} />, onClick: () => openAppWindow('notepad') },
+                  { label: 'Terminal', icon: <WindowsTerminalIcon size={34} />, onClick: () => openAppWindow('terminal') },
+                  { label: 'Recycle Bin', icon: <WindowsRecycleBinIcon size={34} />, onClick: () => navigateFolder('recycle-bin') },
+                ].map((shortcut) => (
+                  <button
+                    key={shortcut.label}
+                    type="button"
+                    onClick={shortcut.onClick}
+                    className="win-desktop-shortcut"
+                    style={{
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '6px 4px',
+                      background: 'transparent',
+                      color: isDaylight ? '#0F172A' : '#F8FAFC',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '4px',
+                      cursor: 'pointer',
+                      fontSize: '0.68rem',
+                      fontWeight: 500,
+                      textShadow: isDaylight ? 'none' : '0 1px 3px rgba(0,0,0,0.85)',
+                    }}
+                  >
+                    {shortcut.icon}
+                    <span style={{ lineHeight: 1.15 }}>{shortcut.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
-          {/* Authentic Windows 11 File Explorer Window */}
-          <div
-            style={{
-              width: 'min(780px, 100%)',
-              maxHeight: '100%',
-              borderRadius: '8px',
-              border: `1px solid ${winBorder}`,
-              backgroundColor: winSurface,
-              color: winInk,
-              boxShadow: '0 18px 42px rgba(0, 0, 0, 0.42)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
-          >
-            {/* Title Bar with Tab & Window Caption Controls */}
+          {/* Active Floating / Maximized OS Application Window */}
+          {activeApp && !minimized && (
             <div
               style={{
+                position: 'relative',
+                zIndex: 5,
+                width: maximized ? '100%' : 'min(800px, 100%)',
+                height: maximized ? '100%' : 'min(548px, 100%)',
+                transform: maximized ? 'none' : `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0)`,
+                borderRadius: maximized ? 0 : '8px',
+                border: maximized ? 'none' : `1px solid ${winBorder}`,
+                backgroundColor: winSurface,
+                color: winInk,
+                boxShadow: maximized ? 'none' : '0 18px 42px rgba(0, 0, 0, 0.45)',
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                backgroundColor: winChrome,
-                borderBottom: `1px solid ${winBorder}`,
-                paddingLeft: '10px',
-                height: '38px',
-                flexShrink: 0,
+                flexDirection: 'column',
+                overflow: 'hidden',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                <WindowsFolderIcon size={20} />
-                <span
-                  style={{
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {windowTitle}
-                </span>
-              </div>
+              {/* Draggable Title Bar with Minimize / Maximize / Close */}
+              <div
+                onPointerDown={handleTitlePointerDown}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: winChrome,
+                  borderBottom: `1px solid ${winBorder}`,
+                  paddingLeft: '10px',
+                  height: '38px',
+                  flexShrink: 0,
+                  cursor: maximized ? 'default' : 'grab',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  {activeApp === 'dino' ? (
+                    <WindowsChromeIcon size={18} />
+                  ) : activeApp === 'breaker' ? (
+                    <WindowsBreakerIcon size={18} />
+                  ) : activeApp === 'notepad' ? (
+                    <WindowsNotepadIcon size={18} />
+                  ) : activeApp === 'terminal' ? (
+                    <WindowsTerminalIcon size={18} />
+                  ) : (
+                    <WindowsFolderIcon size={20} />
+                  )}
+                  <span style={{ fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {windowTitle}
+                  </span>
+                </div>
 
-              <div style={{ display: 'flex', alignItems: 'stretch', height: '100%', flexShrink: 0 }}>
-                {folderView !== 'desktop' && (
+                <div style={{ display: 'flex', alignItems: 'stretch', height: '100%', flexShrink: 0 }}>
+                  {activeApp !== 'explorer' && (
+                    <button
+                      type="button"
+                      onClick={() => navigateFolder('games')}
+                      style={{
+                        border: 'none',
+                        borderLeft: `1px solid ${winBorder}`,
+                        background: 'transparent',
+                        color: winInk,
+                        padding: '0 10px',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      &lt;- Folders
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
                       foley.playMechanicalClick();
-                      setFolderView('desktop');
+                      setMinimized(true);
                     }}
+                    aria-label="Minimize window to taskbar"
+                    style={{ border: 'none', background: 'transparent', color: winInk, width: '38px', fontSize: '0.85rem', cursor: 'pointer' }}
+                  >
+                    —
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      foley.playMechanicalClick();
+                      setMaximized((m) => !m);
+                    }}
+                    aria-label={maximized ? 'Restore window size' : 'Maximize window'}
+                    style={{ border: 'none', background: 'transparent', color: winInk, width: '38px', fontSize: '0.82rem', cursor: 'pointer' }}
+                  >
+                    {maximized ? '❐' : '□'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      foley.playMechanicalClick();
+                      if (activeApp !== 'explorer') {
+                        setActiveApp('explorer');
+                      } else {
+                        setActiveApp(null);
+                      }
+                    }}
+                    aria-label="Close active window"
+                    style={{ border: 'none', background: '#C42B1C', color: '#FFFFFF', width: '44px', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+
+              {/* File Explorer Toolbar & Live Search Bar */}
+              {activeApp === 'explorer' && (
+                <>
+                  <div
                     style={{
-                      border: 'none',
-                      borderLeft: `1px solid ${winBorder}`,
-                      background: 'transparent',
-                      color: winInk,
-                      padding: '0 12px',
-                      fontSize: '0.76rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '7px 10px',
+                      backgroundColor: winSurface,
+                      borderBottom: `1px solid ${winBorder}`,
+                      flexWrap: 'wrap',
+                      flexShrink: 0,
                     }}
                   >
-                    &lt;- Folders
-                  </button>
+                    <button
+                      type="button"
+                      disabled={historyIdx <= 0}
+                      onClick={() => {
+                        foley.playMechanicalClick();
+                        setHistoryIdx((i) => Math.max(0, i - 1));
+                      }}
+                      aria-label="Back"
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '4px',
+                        border: `1px solid ${winBorder}`,
+                        background: 'transparent',
+                        color: historyIdx <= 0 ? winMuted : winInk,
+                        cursor: historyIdx <= 0 ? 'default' : 'pointer',
+                      }}
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      disabled={historyIdx >= folderHistory.length - 1}
+                      onClick={() => {
+                        foley.playMechanicalClick();
+                        setHistoryIdx((i) => Math.min(folderHistory.length - 1, i + 1));
+                      }}
+                      aria-label="Forward"
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '4px',
+                        border: `1px solid ${winBorder}`,
+                        background: 'transparent',
+                        color: historyIdx >= folderHistory.length - 1 ? winMuted : winInk,
+                        cursor: historyIdx >= folderHistory.length - 1 ? 'default' : 'pointer',
+                      }}
+                    >
+                      →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateFolder(currentFolder === 'games' ? 'desktop' : 'this-pc')}
+                      aria-label="Up one level"
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '4px',
+                        border: `1px solid ${winBorder}`,
+                        background: 'transparent',
+                        color: winInk,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ↑
+                    </button>
+
+                    <div
+                      style={{
+                        flex: '1 1 160px',
+                        minWidth: 0,
+                        height: '28px',
+                        padding: '0 10px',
+                        borderRadius: '4px',
+                        border: `1px solid ${winBorder}`,
+                        backgroundColor: isDaylight ? '#F8FAFC' : '#141519',
+                        display: 'flex',
+                        alignItems: 'center',
+                        fontSize: '0.75rem',
+                        color: winInk,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {FOLDER_META[currentFolder].path}
+                    </div>
+
+                    <input
+                      type="search"
+                      value={searchFilter}
+                      onChange={(e) => setSearchFilter(e.target.value)}
+                      placeholder={`Search ${FOLDER_META[currentFolder].label}`}
+                      aria-label="Search current folder"
+                      style={{
+                        width: '148px',
+                        height: '28px',
+                        padding: '0 8px',
+                        borderRadius: '4px',
+                        border: `1px solid ${winBorder}`,
+                        backgroundColor: isDaylight ? '#F8FAFC' : '#141519',
+                        color: winInk,
+                        fontSize: '16px',
+                      }}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        foley.playMechanicalClick();
+                        setViewMode((m) => (m === 'grid' ? 'list' : 'grid'));
+                      }}
+                      style={{
+                        height: '28px',
+                        padding: '0 8px',
+                        borderRadius: '4px',
+                        border: `1px solid ${winBorder}`,
+                        background: 'transparent',
+                        color: winInk,
+                        fontSize: '0.72rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {viewMode === 'grid' ? 'List View' : 'Grid View'}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {/* Window Body */}
+              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex' }}>
+                {activeApp === 'explorer' && (
+                  <aside
+                    className="win-explorer-sidebar"
+                    style={{
+                      width: '164px',
+                      flexShrink: 0,
+                      backgroundColor: winSidebar,
+                      borderRight: `1px solid ${winBorder}`,
+                      padding: '8px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '3px',
+                      fontSize: '0.76rem',
+                    }}
+                  >
+                    {(
+                      [
+                        { id: 'games', label: 'Games (Arcade)' },
+                        { id: 'desktop', label: 'Desktop' },
+                        { id: 'documents', label: 'Documents' },
+                        { id: 'pictures', label: 'Pictures (Builds)' },
+                        { id: 'this-pc', label: 'This PC' },
+                        { id: 'recycle-bin', label: 'Recycle Bin' },
+                      ] as const
+                    ).map((item) => {
+                      const active = currentFolder === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => navigateFolder(item.id)}
+                          style={{
+                            textAlign: 'left',
+                            padding: '6px 9px',
+                            borderRadius: '4px',
+                            border: 'none',
+                            backgroundColor: active ? (isDaylight ? '#E0F2FE' : '#333741') : 'transparent',
+                            color: winInk,
+                            fontWeight: active ? 600 : 400,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+
+                    <div style={{ height: '1px', backgroundColor: winBorder, margin: '6px 4px' }} />
+
+                    <button
+                      type="button"
+                      onClick={() => openAppWindow('notepad')}
+                      style={{ textAlign: 'left', padding: '6px 9px', border: 'none', background: 'transparent', color: '#38BDF8', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      Open Notepad
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAppWindow('terminal')}
+                      style={{ textAlign: 'left', padding: '6px 9px', border: 'none', background: 'transparent', color: '#38BDF8', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      Open Terminal
+                    </button>
+                  </aside>
                 )}
+
+                <div style={{ flex: 1, padding: 'clamp(12px, 2vw, 18px)', minWidth: 0 }}>
+                  {activeApp === 'dino' ? (
+                    <OfflineDinoCanvas isDaylight={isDaylight} wifiOnline={wifiOnline} onToggleWifi={handleToggleWifi} />
+                  ) : activeApp === 'breaker' ? (
+                    <BlockBreakerCanvas isDaylight={isDaylight} />
+                  ) : activeApp === 'notepad' ? (
+                    <NotepadApp isDaylight={isDaylight} initialText={notepadPreset} />
+                  ) : activeApp === 'terminal' ? (
+                    <TerminalApp
+                      onLaunchApp={(app) => (app === 'desktop' ? navigateFolder('games') : openAppWindow(app))}
+                      onOpenSkills={onOpenSkills}
+                      onOpenArchive={() => onOpenArchive('projects')}
+                      onExitPC={onClose}
+                    />
+                  ) : currentFolder === 'games' ? (
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: viewMode === 'list' ? '1fr' : 'repeat(auto-fit, minmax(210px, 1fr))',
+                        gap: '10px',
+                      }}
+                    >
+                      {[
+                        {
+                          title: 'Dino Runner',
+                          sub: 'File folder · Chrome Offline Game',
+                          meta: `Best: ${String(dinoHi).padStart(5, '0')}`,
+                          onClick: () => openAppWindow('dino'),
+                        },
+                        {
+                          title: 'Block Breaker 2D',
+                          sub: 'File folder · Arcade Paddle Game',
+                          meta: `Best: ${String(breakerHi).padStart(4, '0')}`,
+                          onClick: () => openAppWindow('breaker'),
+                        },
+                      ]
+                        .filter((f) => filterMatches(f.title + f.sub))
+                        .map((item) => (
+                          <button
+                            key={item.title}
+                            type="button"
+                            onClick={item.onClick}
+                            className="win-folder-item"
+                            style={{
+                              padding: viewMode === 'list' ? '10px 14px' : '14px',
+                              borderRadius: '6px',
+                              border: `1px solid ${winBorder}`,
+                              backgroundColor: winCard,
+                              color: winInk,
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '12px',
+                            }}
+                          >
+                            <WindowsFolderIcon size={viewMode === 'list' ? 32 : 50} />
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>{item.title}</div>
+                              <div style={{ fontSize: '0.73rem', color: winMuted }}>{item.sub}</div>
+                              <div style={{ fontSize: '0.7rem', color: '#38BDF8', fontWeight: 600, marginTop: '2px' }}>{item.meta}</div>
+                            </div>
+                          </button>
+                        ))}
+                    </div>
+                  ) : currentFolder === 'desktop' ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: viewMode === 'list' ? '1fr' : 'repeat(auto-fill, minmax(170px, 1fr))', gap: '10px' }}>
+                      {[
+                        { title: 'Games', sub: 'File folder (2 games)', icon: <WindowsFolderIcon size={36} />, run: () => navigateFolder('games') },
+                        { title: 'Documents', sub: 'Resume & Skills notes', icon: <WindowsFolderIcon size={36} />, run: () => navigateFolder('documents') },
+                        { title: 'Pictures', sub: '11 Live Screenshots', icon: <WindowsFolderIcon size={36} />, run: () => navigateFolder('pictures') },
+                        { title: 'notes.txt', sub: 'Notepad text file', icon: <WindowsNotepadIcon size={36} />, run: () => openAppWindow('notepad') },
+                        { title: 'Terminal.exe', sub: 'Windows Command Line', icon: <WindowsTerminalIcon size={36} />, run: () => openAppWindow('terminal') },
+                      ]
+                        .filter((f) => filterMatches(f.title + f.sub))
+                        .map((item) => (
+                          <button
+                            key={item.title}
+                            type="button"
+                            onClick={item.run}
+                            className="win-folder-item"
+                            style={{
+                              padding: '12px',
+                              borderRadius: '6px',
+                              border: `1px solid ${winBorder}`,
+                              backgroundColor: winCard,
+                              color: winInk,
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '10px',
+                            }}
+                          >
+                            {item.icon}
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>{item.title}</div>
+                              <div style={{ fontSize: '0.7rem', color: winMuted }}>{item.sub}</div>
+                            </div>
+                          </button>
+                        ))}
+                    </div>
+                  ) : currentFolder === 'documents' ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {[
+                        { title: 'notes.txt', desc: 'Editable portfolio & deployment checklist', run: () => openAppWindow('notepad') },
+                        { title: 'skills_matrix.txt', desc: 'AI Workflows, React, TypeScript & Cloud stack', run: () => openAppWindow('notepad', { noteText: SKILLS_DOC_TEXT }) },
+                      ]
+                        .filter((f) => filterMatches(f.title + f.desc))
+                        .map((doc) => (
+                          <button
+                            key={doc.title}
+                            type="button"
+                            onClick={doc.run}
+                            className="win-folder-item"
+                            style={{
+                              padding: '11px 14px',
+                              borderRadius: '6px',
+                              border: `1px solid ${winBorder}`,
+                              backgroundColor: winCard,
+                              color: winInk,
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '12px',
+                            }}
+                          >
+                            <WindowsNotepadIcon size={32} />
+                            <div>
+                              <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{doc.title}</div>
+                              <div style={{ fontSize: '0.74rem', color: winMuted }}>{doc.desc}</div>
+                            </div>
+                          </button>
+                        ))}
+                    </div>
+                  ) : currentFolder === 'pictures' ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px' }}>
+                      {PORTFOLIO_PROJECTS.filter((p) => p.imageUrl && filterMatches(p.title + p.subtitle)).map((proj) => (
+                        <button
+                          key={proj.id}
+                          type="button"
+                          onClick={() => onOpenCaseStudy(proj)}
+                          className="win-folder-item"
+                          style={{
+                            padding: '8px',
+                            borderRadius: '6px',
+                            border: `1px solid ${winBorder}`,
+                            backgroundColor: winCard,
+                            color: winInk,
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '6px',
+                          }}
+                        >
+                          <img
+                            src={proj.imageUrl}
+                            alt={proj.title}
+                            loading="lazy"
+                            decoding="async"
+                            style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', objectPosition: 'top center', borderRadius: '4px' }}
+                          />
+                          <div style={{ fontWeight: 600, fontSize: '0.78rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {proj.title}.png
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ) : currentFolder === 'this-pc' ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                      {[
+                        { name: 'Local Disk (C:)', free: '142 GB free of 256 GB', pct: '45%', run: () => navigateFolder('games') },
+                        { name: 'Portfolio Vault (D:)', free: '11 Live Builds Deployed', pct: '68%', run: () => navigateFolder('pictures') },
+                      ].map((drive) => (
+                        <button
+                          key={drive.name}
+                          type="button"
+                          onClick={drive.run}
+                          className="win-folder-item"
+                          style={{
+                            padding: '14px',
+                            borderRadius: '6px',
+                            border: `1px solid ${winBorder}`,
+                            backgroundColor: winCard,
+                            color: winInk,
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 600, fontSize: '0.88rem' }}>
+                            <WindowsPcIcon size={28} />
+                            <span>{drive.name}</span>
+                          </div>
+                          <div style={{ width: '100%', height: '8px', borderRadius: '4px', backgroundColor: isDaylight ? '#E2E8F0' : '#111827', overflow: 'hidden' }}>
+                            <div style={{ width: drive.pct, height: '100%', backgroundColor: '#0078D4' }} />
+                          </div>
+                          <span style={{ fontSize: '0.72rem', color: winMuted }}>{drive.free}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '0.8rem', color: winMuted }}>
+                          {recycleItems.length === 0 ? 'Recycle Bin is empty.' : `${recycleItems.length} discarded AI-slop files`}
+                        </span>
+                        {recycleItems.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              foley.playPaperFlick();
+                              setRecycleItems([]);
+                            }}
+                            style={{
+                              padding: '5px 10px',
+                              borderRadius: '4px',
+                              border: `1px solid ${winBorder}`,
+                              background: 'transparent',
+                              color: winInk,
+                              fontSize: '0.74rem',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Empty Recycle Bin
+                          </button>
+                        )}
+                      </div>
+                      {recycleItems.map((f) => (
+                        <div
+                          key={f}
+                          style={{
+                            padding: '9px 12px',
+                            borderRadius: '4px',
+                            border: `1px solid ${winBorder}`,
+                            backgroundColor: winCard,
+                            fontSize: '0.8rem',
+                            color: winMuted,
+                          }}
+                        >
+                          {f}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Windows 11 Start Menu Popup */}
+          {startMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Windows Start Menu"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                position: 'absolute',
+                bottom: '10px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 25,
+                width: 'min(420px, calc(100% - 20px))',
+                borderRadius: '8px',
+                border: `1px solid ${winBorder}`,
+                backgroundColor: isDaylight ? 'rgba(248, 250, 252, 0.97)' : 'rgba(28, 30, 36, 0.97)',
+                color: winInk,
+                boxShadow: '0 20px 50px rgba(0, 0, 0, 0.5)',
+                padding: '14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+              }}
+            >
+              <input
+                type="search"
+                value={startQuery}
+                onChange={(e) => setStartQuery(e.target.value)}
+                placeholder="Search apps, files & settings"
+                aria-label="Windows Start search"
+                style={{
+                  width: '100%',
+                  height: '36px',
+                  padding: '0 12px',
+                  borderRadius: '18px',
+                  border: `1px solid ${winBorder}`,
+                  backgroundColor: isDaylight ? '#FFFFFF' : '#141519',
+                  color: winInk,
+                  fontSize: '16px',
+                }}
+              />
+
+              <div style={{ fontSize: '0.72rem', fontWeight: 600, color: winMuted }}>Pinned</div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '8px' }}>
+                {filteredPinned.map((app) => (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={app.run}
+                    className="win-folder-item"
+                    style={{
+                      padding: '8px 4px',
+                      borderRadius: '6px',
+                      border: '1px solid transparent',
+                      background: 'transparent',
+                      color: winInk,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '5px',
+                      cursor: 'pointer',
+                      fontSize: '0.68rem',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {app.icon}
+                    <span style={{ lineHeight: 1.15 }}>{app.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div
+                style={{
+                  paddingTop: '10px',
+                  borderTop: `1px solid ${winBorder}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  fontSize: '0.76rem',
+                }}
+              >
+                <span style={{ fontWeight: 600 }}>{PORTFOLIO_PROFILE.name}</span>
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Minimize monitor window"
                   style={{
-                    border: 'none',
-                    background: 'transparent',
-                    color: winInk,
-                    width: '40px',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  —
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Close File Explorer window"
-                  style={{
-                    border: 'none',
-                    background: '#C42B1C',
+                    padding: '5px 10px',
+                    borderRadius: '4px',
+                    border: `1px solid ${winBorder}`,
+                    backgroundColor: '#C42B1C',
                     color: '#FFFFFF',
-                    width: '44px',
-                    fontSize: '0.9rem',
+                    fontSize: '0.72rem',
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
-                  ✕
+                  Shut down / 3D Studio
                 </button>
               </div>
             </div>
-
-            {/* Explorer Toolbar & Breadcrumb Path Strip */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '8px 12px',
-                backgroundColor: winSurface,
-                borderBottom: `1px solid ${winBorder}`,
-                flexShrink: 0,
-              }}
-            >
-              <button
-                type="button"
-                disabled={folderView === 'desktop'}
-                onClick={() => {
-                  foley.playMechanicalClick();
-                  setFolderView('desktop');
-                }}
-                aria-label="Back to Games folder"
-                style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '4px',
-                  border: `1px solid ${winBorder}`,
-                  background: 'transparent',
-                  color: folderView === 'desktop' ? winMuted : winInk,
-                  cursor: folderView === 'desktop' ? 'default' : 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                ←
-              </button>
-
-              <div
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  height: '28px',
-                  padding: '0 10px',
-                  borderRadius: '4px',
-                  border: `1px solid ${winBorder}`,
-                  backgroundColor: isDaylight ? '#F8FAFC' : '#141519',
-                  display: 'flex',
-                  alignItems: 'center',
-                  fontSize: '0.76rem',
-                  color: winInk,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {pathLabel}
-              </div>
-            </div>
-
-            {/* Main Explorer Body */}
-            <div
-              style={{
-                flex: 1,
-                minHeight: 0,
-                overflowY: 'auto',
-                overscrollBehavior: 'contain',
-                display: 'flex',
-              }}
-            >
-              {/* Left Navigation Pane (shown inside Desktop folder list on larger widths) */}
-              {folderView === 'desktop' && (
-                <aside
-                  className="win-explorer-sidebar"
-                  style={{
-                    width: '172px',
-                    flexShrink: 0,
-                    backgroundColor: winSidebar,
-                    borderRight: `1px solid ${winBorder}`,
-                    padding: '10px 8px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '4px',
-                    fontSize: '0.78rem',
-                  }}
-                >
-                  {[
-                    { label: 'Desktop', active: true, onClick: () => setFolderView('desktop') },
-                    { label: 'Dino Runner', active: false, onClick: () => setFolderView('dino') },
-                    { label: 'Block Breaker 2D', active: false, onClick: () => setFolderView('breaker') },
-                    {
-                      label: 'Projects Archive ->',
-                      active: false,
-                      onClick: () => {
-                        onClose();
-                        onOpenArchive('projects');
-                      },
-                    },
-                  ].map((nav) => (
-                    <button
-                      key={nav.label}
-                      type="button"
-                      onClick={nav.onClick}
-                      style={{
-                        textAlign: 'left',
-                        padding: '7px 10px',
-                        borderRadius: '4px',
-                        border: 'none',
-                        backgroundColor: nav.active
-                          ? isDaylight
-                            ? '#E0F2FE'
-                            : '#333741'
-                          : 'transparent',
-                        color: winInk,
-                        fontWeight: nav.active ? 600 : 400,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {nav.label}
-                    </button>
-                  ))}
-                </aside>
-              )}
-
-              {/* Content Pane */}
-              <div style={{ flex: 1, padding: 'clamp(14px, 2vw, 20px)', minWidth: 0 }}>
-                {folderView === 'desktop' ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                        gap: '12px',
-                      }}
-                    >
-                      {/* Folder 1: Windows Manila Folder -> Dino Runner */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          foley.playComicPop();
-                          setFolderView('dino');
-                        }}
-                        className="win-folder-item"
-                        style={{
-                          padding: '14px',
-                          borderRadius: '6px',
-                          border: `1px solid ${winBorder}`,
-                          backgroundColor: isDaylight ? '#F8FAFC' : '#26282E',
-                          color: winInk,
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '14px',
-                        }}
-                      >
-                        <WindowsFolderIcon size={54} />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>Dino Runner</div>
-                          <div style={{ fontSize: '0.74rem', color: winMuted, marginTop: '2px' }}>
-                            File folder · Chrome Offline Game
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: '#38BDF8', marginTop: '4px', fontWeight: 600 }}>
-                            Best: {String(dinoHi).padStart(5, '0')}
-                          </div>
-                        </div>
-                      </button>
-
-                      {/* Folder 2: Windows Manila Folder -> Block Breaker 2D */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          foley.playComicPop();
-                          setFolderView('breaker');
-                        }}
-                        className="win-folder-item"
-                        style={{
-                          padding: '14px',
-                          borderRadius: '6px',
-                          border: `1px solid ${winBorder}`,
-                          backgroundColor: isDaylight ? '#F8FAFC' : '#26282E',
-                          color: winInk,
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '14px',
-                        }}
-                      >
-                        <WindowsFolderIcon size={54} />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>Block Breaker 2D</div>
-                          <div style={{ fontSize: '0.74rem', color: winMuted, marginTop: '2px' }}>
-                            File folder · Arcade Paddle Game
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: '#38BDF8', marginTop: '4px', fontWeight: 600 }}>
-                            Best: {String(breakerHi).padStart(4, '0')}
-                          </div>
-                        </div>
-                      </button>
-                    </div>
-
-                    <div
-                      style={{
-                        paddingTop: '10px',
-                        borderTop: `1px solid ${winBorder}`,
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '8px',
-                        fontSize: '0.74rem',
-                        color: winMuted,
-                      }}
-                    >
-                      <span>2 items · Click or tap any folder to open</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onOpenArchive('projects');
-                        }}
-                        style={{
-                          border: 'none',
-                          background: 'transparent',
-                          color: '#38BDF8',
-                          fontWeight: 600,
-                          fontSize: '0.75rem',
-                          cursor: 'pointer',
-                          padding: 0,
-                        }}
-                      >
-                        Open Portfolio Projects -&gt;
-                      </button>
-                    </div>
-                  </div>
-                ) : folderView === 'dino' ? (
-                  <OfflineDinoCanvas isDaylight={isDaylight} />
-                ) : (
-                  <BlockBreakerCanvas isDaylight={isDaylight} />
-                )}
-              </div>
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* Authentic Bottom Windows 11 Taskbar */}
+        {/* Bottom Windows 11 Taskbar */}
         <footer
+          className="win-taskbar"
           style={{
             position: 'relative',
-            zIndex: 2,
-            height: '44px',
+            zIndex: 20,
+            height: '46px',
             flexShrink: 0,
-            backgroundColor: isDaylight ? 'rgba(241, 245, 249, 0.94)' : 'rgba(24, 27, 34, 0.94)',
+            backgroundColor: isDaylight ? 'rgba(241, 245, 249, 0.95)' : 'rgba(22, 25, 32, 0.96)',
             borderTop: `1px solid ${winBorder}`,
-            padding: '0 12px',
+            padding: '0 10px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             color: winInk,
             fontSize: '0.72rem',
+            gap: '8px',
           }}
         >
           <button
             type="button"
             onClick={onClose}
+            className="win-desktop-rail"
             style={{
               border: `1px solid ${winBorder}`,
               borderRadius: '4px',
               background: 'transparent',
               color: winInk,
-              padding: '4px 10px',
+              padding: '4px 9px',
               fontSize: '0.72rem',
               fontWeight: 600,
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
             }}
           >
-            Back to Studio
+            3D Room
           </button>
 
-          {/* Centered Taskbar App Icons */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {/* 4-pane Windows Start Button */}
+          {/* Centered Windows 11 App Dock */}
+          <div className="win-taskbar-dock" style={{ display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0 }}>
+            {/* Windows Start 4-Pane Logo */}
             <button
               type="button"
-              aria-label="Windows Start (Show Folders)"
-              onClick={() => setFolderView('desktop')}
+              aria-label="Start Menu"
+              aria-expanded={startMenuOpen}
+              onClick={() => {
+                foley.playMechanicalClick();
+                setStartMenuOpen((o) => !o);
+              }}
               style={{
                 border: 'none',
-                background: 'transparent',
-                padding: '6px',
+                borderRadius: '4px',
+                background: startMenuOpen ? (isDaylight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)') : 'transparent',
+                padding: '7px',
                 cursor: 'pointer',
                 display: 'grid',
                 gridTemplateColumns: '8px 8px',
@@ -1410,26 +1173,87 @@ export function MonitorTerminalModal({
               <span style={{ width: '8px', height: '8px', backgroundColor: '#0284C7', borderRadius: '1px' }} />
             </button>
 
+            {[
+              { id: 'explorer' as const, label: 'File Explorer', icon: <WindowsFolderIcon size={22} /> },
+              { id: 'dino' as const, label: 'Chrome Dino', icon: <WindowsChromeIcon size={22} /> },
+              { id: 'breaker' as const, label: 'Block Breaker', icon: <WindowsBreakerIcon size={22} /> },
+              { id: 'notepad' as const, label: 'Notepad', icon: <WindowsNotepadIcon size={22} /> },
+              { id: 'terminal' as const, label: 'Terminal', icon: <WindowsTerminalIcon size={22} /> },
+            ].map((dock) => {
+              const isFocused = activeApp === dock.id && !minimized;
+              const isOpen = activeApp === dock.id;
+              return (
+                <button
+                  key={dock.id}
+                  type="button"
+                  aria-label={dock.label}
+                  onClick={() => {
+                    if (isOpen && !minimized) {
+                      setMinimized(true);
+                    } else {
+                      openAppWindow(dock.id);
+                    }
+                  }}
+                  style={{
+                    border: 'none',
+                    borderRadius: '4px',
+                    borderBottom: isFocused ? '2px solid #38BDF8' : isOpen ? '2px solid #64748B' : '2px solid transparent',
+                    backgroundColor: isFocused ? (isDaylight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)') : 'transparent',
+                    padding: '4px 6px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {dock.icon}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right System Tray: Wi-Fi Offline Switch, Audio SFX, Clock */}
+          <div className="win-taskbar-tray" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
             <button
               type="button"
-              aria-label="File Explorer"
-              onClick={() => setFolderView('desktop')}
+              onClick={handleToggleWifi}
+              aria-label={wifiOnline ? 'Disconnect Wi-Fi (Test Chrome Offline Dino)' : 'Reconnect Wi-Fi'}
+              title={wifiOnline ? 'Wi-Fi Connected (Click to go Offline)' : 'No Internet (Click to Reconnect)'}
               style={{
-                border: 'none',
-                borderBottom: folderView === 'desktop' ? '2px solid #38BDF8' : '2px solid transparent',
+                border: `1px solid ${wifiOnline ? winBorder : '#EF4444'}`,
+                borderRadius: '4px',
                 background: 'transparent',
-                padding: '4px 6px',
+                color: wifiOnline ? '#38BDF8' : '#EF4444',
+                padding: '3px 6px',
+                fontSize: '0.68rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {wifiOnline ? 'Wi-Fi' : 'Offline'}
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleSfx}
+              aria-label={sfxEnabled ? 'Mute sound' : 'Unmute sound'}
+              className="win-desktop-rail"
+              style={{
+                border: `1px solid ${winBorder}`,
+                borderRadius: '4px',
+                background: 'transparent',
+                color: sfxEnabled ? '#38BDF8' : winMuted,
+                padding: '3px 6px',
+                fontSize: '0.68rem',
+                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              <WindowsFolderIcon size={22} />
+              {sfxEnabled ? 'SFX ON' : 'Muted'}
             </button>
-          </div>
 
-          {/* Right System Tray Date & Clock */}
-          <div style={{ textAlign: 'right', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
-            <div style={{ fontWeight: 600 }}>{istClockFmt.format(now)}</div>
-            <div style={{ fontSize: '0.64rem', color: winMuted }}>{istDateFmt.format(now)}</div>
+            <div className="win-tray-clock" style={{ textAlign: 'right', lineHeight: 1.12, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+              <div style={{ fontWeight: 600 }}>{istClockFmt.format(now)}</div>
+              <div style={{ fontSize: '0.62rem', color: winMuted }}>{istDateFmt.format(now)}</div>
+            </div>
           </div>
         </footer>
       </div>
